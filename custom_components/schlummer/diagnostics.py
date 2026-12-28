@@ -40,6 +40,11 @@ def _child(manager: ChildManager) -> dict[str, Any]:
         "own_wake_window": settings.wake_window is not None,
         "no_naps": settings.no_naps,
         "caregivers": len(settings.caregivers),
+        "notifications": settings.notifications.enabled,
+        "recipients": len(settings.notifications.recipients),
+        "sound": settings.sound is not None,
+        "sound_playing": manager.sound.session is not None,
+        "sound_error": manager.sound.error,
         "phases": len(phases),
         "recent_phases": [_phase(phase) for phase in phases[-RECENT_PHASES:]],
     }

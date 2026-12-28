@@ -20,6 +20,7 @@ import type {
   HomeAssistant,
   LiveView,
   SleepPhase,
+  Sound,
   Suggestion,
   ViewEvent,
 } from "./types";
@@ -34,11 +35,14 @@ const TICK = 10_000;
 const RETRY = 5_000;
 /** Durations of an interruption that need a single tap, in minutes. */
 const QUICK_MINUTES = [5, 10, 15, 30, 45];
+/** Durations of the sound that need a single tap, in minutes. */
+const SOUND_MINUTES = [15, 30, 60, 90];
 
 /** Sections that can be hidden, with their label in the editor. */
 const SECTIONS = {
   show_actions: "configActions",
   show_caregiver: "configCaregiver",
+  show_sound: "configSound",
   show_suggestion: "configSuggestion",
   show_today: "configToday",
   show_history: "configHistory",
@@ -244,6 +248,12 @@ export class SchlummerCard extends LitElement {
 
   // --- Actions ----------------------------------------------------------------
 
+  /** Returns the text of the integration for the reason of a failure. */
+  private reason(key: string | null | undefined): string {
+    const text = key && this.hassObject?.localize(`component.${DOMAIN}.exceptions.${key}.message`);
+    return text || this.t("failed");
+  }
+
   private readonly run: RunAction = async (action, data) => {
     const hass = this.hassObject;
     try {
@@ -256,9 +266,7 @@ export class SchlummerCard extends LitElement {
       );
       return null;
     } catch (error) {
-      const key = (error as { translation_key?: string }).translation_key;
-      const translated = key && hass?.localize(`component.${DOMAIN}.exceptions.${key}.message`);
-      return translated || this.t("failed");
+      return this.reason((error as { translation_key?: string }).translation_key);
     }
   };
 
@@ -342,6 +350,7 @@ export class SchlummerCard extends LitElement {
             : nothing
         }
         ${this.shows("show_caregiver") ? this.renderCaregivers(view) : nothing}
+        ${this.shows("show_sound") && view.sound ? this.renderSound(view.sound) : nothing}
         ${
           this.shows("show_suggestion") && view.suggestion
             ? this.renderSuggestion(view.suggestion, clock)
@@ -490,6 +499,56 @@ export class SchlummerCard extends LitElement {
                 @click=${() => this.chooseCaregiver(view, id === selected ? null : id)}
               >
                 ${label}
+              </button>
+            `,
+          )}
+        </div>
+      </section>
+    `;
+  }
+
+  private renderSound(sound: Sound) {
+    const { t } = this;
+    const title = html`<h3 id="sound">${t("sound")}</h3>`;
+    if (!sound.ends_at) {
+      const duration = formatDuration(sound.minutes * MINUTE);
+      return html`
+        <section aria-labelledby="sound">
+          ${title}
+          <button @click=${() => this.tap("start_sound")}>
+            <ha-icon icon="mdi:music-note" aria-hidden="true"></ha-icon>
+            ${t("startSound", { duration })}
+          </button>
+          ${
+            sound.error && !this.error
+              ? html`<p class="secondary" role="status">${this.reason(sound.error)}</p>`
+              : nothing
+          }
+        </section>
+      `;
+    }
+    const remaining = (Date.parse(sound.ends_at) - this.now) / 1000;
+    // Rounded up, so it does not show 0 minutes while the sound is still playing
+    const duration = formatDuration(remaining + MINUTE - 1);
+    return html`
+      <section aria-labelledby="sound">
+        <div class="row">
+          <div>
+            ${title}
+            <p>${remaining > 0 ? t("soundRemaining", { duration }) : t("soundStopping")}</p>
+          </div>
+          <button class="stop" @click=${() => this.tap("stop_sound")}>
+            <ha-icon icon="mdi:stop" aria-hidden="true"></ha-icon>${t("stopSound")}
+          </button>
+        </div>
+        <div class="chips" role="group" aria-label=${t("timer")}>
+          ${SOUND_MINUTES.map(
+            (minutes) => html`
+              <button
+                aria-label=${`${t("timer")}: ${t("minutesLong", { count: minutes })}`}
+                @click=${() => this.tap("start_sound", { duration: minutes })}
+              >
+                ${t("minutes", { count: minutes })}
               </button>
             `,
           )}
@@ -760,7 +819,7 @@ export class SchlummerCard extends LitElement {
         justify-content: space-between;
         gap: 8px;
       }
-      .row button {
+      .row button.quiet {
         margin-right: -10px;
       }
       .next {

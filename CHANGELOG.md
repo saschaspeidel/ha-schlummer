@@ -20,3 +20,6 @@ All notable changes are listed here. The format follows
 - Dashboard card with the current state, large buttons, the next sleep, today's
   values and the last 7 days, including a visual editor
 - Adding, changing and deleting sleep in the card
+- Message before the child gets tired, with lead time, quiet hours and a button in the
+  companion app, and the event `schlummer_tired` for automations
+- Sound to fall asleep with a timer, fading and a maximum volume

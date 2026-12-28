@@ -21,7 +21,7 @@ from homeassistant.config_entries import (
     SubentryFlowContext,
     SubentryFlowResult,
 )
-from homeassistant.const import CONF_NAME, UnitOfTime
+from homeassistant.const import CONF_NAME, PERCENTAGE, UnitOfTime
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.selector import (
@@ -29,6 +29,8 @@ from homeassistant.helpers.selector import (
     DateSelector,
     EntitySelector,
     EntitySelectorConfig,
+    MediaSelector,
+    MediaSelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -55,12 +57,33 @@ from .const import (
     CONF_NIGHT_END,
     CONF_NIGHT_START,
     CONF_NO_NAPS,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_LEAD_MINUTES,
+    CONF_NOTIFY_QUIET_END,
+    CONF_NOTIFY_QUIET_START,
+    CONF_NOTIFY_RECIPIENTS,
     CONF_SEX,
+    CONF_SOUND_AUTOMATIC,
+    CONF_SOUND_FADE_MINUTES,
+    CONF_SOUND_LIGHT,
+    CONF_SOUND_LIGHT_BRIGHTNESS,
+    CONF_SOUND_MEDIA,
+    CONF_SOUND_MINUTES,
+    CONF_SOUND_PLAYER,
+    CONF_SOUND_VOLUME,
+    CONF_SOUND_VOLUME_MAX,
+    CONF_SOUND_VOLUME_NIGHT,
     CONF_WAKE_WINDOW_MAX,
     CONF_WAKE_WINDOW_MIN,
     DEFAULT_INTERRUPTION_MINUTES,
     DEFAULT_NIGHT_END,
     DEFAULT_NIGHT_START,
+    DEFAULT_NOTIFY_LEAD_MINUTES,
+    DEFAULT_SOUND_LIGHT_BRIGHTNESS,
+    DEFAULT_SOUND_MINUTES,
+    DEFAULT_SOUND_VOLUME,
+    DEFAULT_SOUND_VOLUME_MAX,
+    DEFAULT_SOUND_VOLUME_NIGHT,
     DOMAIN,
     MAX_BORN_EARLY,
     MAX_BORN_LATE,
@@ -81,6 +104,19 @@ def _minutes_selector(minimum: int, maximum: int) -> NumberSelector:
             step=1,
             mode=NumberSelectorMode.BOX,
             unit_of_measurement=UnitOfTime.MINUTES,
+        )
+    )
+
+
+def _percent_selector() -> NumberSelector:
+    """Return a slider."""
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=1,
+            max=100,
+            step=1,
+            mode=NumberSelectorMode.SLIDER,
+            unit_of_measurement=PERCENTAGE,
         )
     )
 
@@ -138,6 +174,65 @@ CAREGIVERS_SCHEMA = probatio.Schema(
     }
 )
 
+NOTIFICATIONS_SCHEMA = probatio.Schema(
+    {
+        probatio.Required(CONF_NOTIFY_ENABLED, default=False): BooleanSelector(),
+        probatio.Optional(CONF_NOTIFY_RECIPIENTS): EntitySelector(
+            EntitySelectorConfig(domain="notify", multiple=True)
+        ),
+        probatio.Required(
+            CONF_NOTIFY_LEAD_MINUTES, default=DEFAULT_NOTIFY_LEAD_MINUTES
+        ): _minutes_selector(0, 120),
+        probatio.Optional(CONF_NOTIFY_QUIET_START): TimeSelector(),
+        probatio.Optional(CONF_NOTIFY_QUIET_END): TimeSelector(),
+    }
+)
+
+SOUND_SCHEMA = probatio.Schema(
+    {
+        probatio.Optional(CONF_SOUND_PLAYER): EntitySelector(
+            EntitySelectorConfig(domain="media_player")
+        ),
+        probatio.Optional(CONF_SOUND_MEDIA): MediaSelector(
+            MediaSelectorConfig(accept=["audio/*"])
+        ),
+        probatio.Required(CONF_SOUND_AUTOMATIC, default=False): BooleanSelector(),
+        probatio.Required(
+            CONF_SOUND_MINUTES, default=DEFAULT_SOUND_MINUTES
+        ): _minutes_selector(1, 1440),
+        probatio.Required(CONF_SOUND_FADE_MINUTES, default=0): _minutes_selector(0, 60),
+        probatio.Required(
+            CONF_SOUND_VOLUME, default=DEFAULT_SOUND_VOLUME
+        ): _percent_selector(),
+        probatio.Required(
+            CONF_SOUND_VOLUME_NIGHT, default=DEFAULT_SOUND_VOLUME_NIGHT
+        ): _percent_selector(),
+        probatio.Required(
+            CONF_SOUND_VOLUME_MAX, default=DEFAULT_SOUND_VOLUME_MAX
+        ): _percent_selector(),
+        probatio.Optional(CONF_SOUND_LIGHT): EntitySelector(
+            EntitySelectorConfig(domain="light")
+        ),
+        probatio.Required(
+            CONF_SOUND_LIGHT_BRIGHTNESS, default=DEFAULT_SOUND_LIGHT_BRIGHTNESS
+        ): _percent_selector(),
+    }
+)
+
+# The number selector returns a float
+WHOLE_NUMBERS = (
+    CONF_INTERRUPTION_MINUTES,
+    CONF_NOTIFY_LEAD_MINUTES,
+    CONF_SOUND_FADE_MINUTES,
+    CONF_SOUND_LIGHT_BRIGHTNESS,
+    CONF_SOUND_MINUTES,
+    CONF_SOUND_VOLUME,
+    CONF_SOUND_VOLUME_MAX,
+    CONF_SOUND_VOLUME_NIGHT,
+    CONF_WAKE_WINDOW_MAX,
+    CONF_WAKE_WINDOW_MIN,
+)
+
 
 class SchlummerConfigFlow(ConfigFlow, domain=DOMAIN):
     """Set up the integration. The children follow as subentries."""
@@ -177,7 +272,7 @@ class SchlummerConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class ChildSubentryFlow(ConfigSubentryFlow):
-    """Add a child or change its settings, in three short steps."""
+    """Add a child or change its settings, in a few short steps."""
 
     def __init__(self) -> None:
         """Initialize the flow."""
@@ -230,15 +325,7 @@ class ChildSubentryFlow(ConfigSubentryFlow):
         if user_input is not None:
             errors = _validate_sleep(user_input)
             if not errors:
-                for key in (
-                    CONF_WAKE_WINDOW_MIN,
-                    CONF_WAKE_WINDOW_MAX,
-                    CONF_INTERRUPTION_MINUTES,
-                ):
-                    # The number selector returns a float
-                    if key in user_input:
-                        user_input[key] = int(user_input[key])
-                self._data |= user_input
+                self._data |= _with_whole_numbers(user_input)
                 return await self.async_step_caregivers()
         elif self.source == SOURCE_RECONFIGURE:
             user_input = dict(self._get_reconfigure_subentry().data)
@@ -253,7 +340,7 @@ class ChildSubentryFlow(ConfigSubentryFlow):
     async def async_step_caregivers(
         self, user_input: dict[str, Any] | None = None
     ) -> SubentryFlowResult:
-        """Ask who can put the child to bed, then save everything."""
+        """Ask who can put the child to bed."""
         errors: dict[str, str] = {}
         previous: list[dict[str, Any]] = []
         if self.source == SOURCE_RECONFIGURE:
@@ -264,7 +351,7 @@ class ChildSubentryFlow(ConfigSubentryFlow):
             caregivers, error = _caregivers_from_form(self.hass, rows, previous)
             if error is None:
                 self._data[CONF_CAREGIVERS] = caregivers
-                return self._async_save()
+                return await self.async_step_notifications()
             errors[CONF_CAREGIVERS] = error
         else:
             user_input = {CONF_CAREGIVERS: _caregivers_to_form(self.hass, previous)}
@@ -274,6 +361,63 @@ class ChildSubentryFlow(ConfigSubentryFlow):
             data_schema=self.add_suggested_values_to_schema(
                 CAREGIVERS_SCHEMA, user_input
             ),
+            errors=errors,
+            last_step=False,
+        )
+
+    async def async_step_notifications(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Ask who wants to know when the child gets tired."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _validate_notifications(user_input)
+            if not errors:
+                self._data |= _with_whole_numbers(user_input)
+                self._data[CONF_NOTIFY_RECIPIENTS] = [
+                    _to_reference(self.hass, entity_id)
+                    for entity_id in user_input.get(CONF_NOTIFY_RECIPIENTS, [])
+                ]
+                return await self.async_step_sound()
+        elif self.source == SOURCE_RECONFIGURE:
+            user_input = dict(self._get_reconfigure_subentry().data)
+            user_input[CONF_NOTIFY_RECIPIENTS] = _to_entity_ids(
+                self.hass, user_input.get(CONF_NOTIFY_RECIPIENTS, [])
+            )
+
+        return self.async_show_form(
+            step_id="notifications",
+            data_schema=self.add_suggested_values_to_schema(
+                NOTIFICATIONS_SCHEMA, user_input
+            ),
+            errors=errors,
+            last_step=False,
+        )
+
+    async def async_step_sound(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        """Ask for the sound to fall asleep to, then save everything."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            errors = _validate_sound(user_input)
+            if not errors:
+                self._data |= _with_whole_numbers(user_input)
+                for key in (CONF_SOUND_PLAYER, CONF_SOUND_LIGHT):
+                    if key in user_input:
+                        self._data[key] = _to_reference(self.hass, user_input[key])
+                return self._async_save()
+        elif self.source == SOURCE_RECONFIGURE:
+            user_input = dict(self._get_reconfigure_subentry().data)
+            for key in (CONF_SOUND_PLAYER, CONF_SOUND_LIGHT):
+                # Stays empty if the entity was deleted
+                references = [user_input.pop(key)] if key in user_input else []
+                for entity_id in _to_entity_ids(self.hass, references):
+                    user_input[key] = entity_id
+
+        return self.async_show_form(
+            step_id="sound",
+            data_schema=self.add_suggested_values_to_schema(SOUND_SCHEMA, user_input),
             errors=errors,
             last_step=True,
         )
@@ -334,6 +478,64 @@ def _validate_sleep(user_input: dict[str, Any]) -> dict[str, str]:
     elif minimum is not None and maximum is not None and minimum > maximum:
         errors[CONF_WAKE_WINDOW_MAX] = "wake_window_reversed"
     return errors
+
+
+def _validate_notifications(user_input: dict[str, Any]) -> dict[str, str]:
+    """Return the errors of the notifications by field."""
+    errors: dict[str, str] = {}
+    if user_input[CONF_NOTIFY_ENABLED] and not user_input.get(CONF_NOTIFY_RECIPIENTS):
+        errors[CONF_NOTIFY_RECIPIENTS] = "recipients_empty"
+    if (
+        CONF_NOTIFY_QUIET_START in user_input
+        and CONF_NOTIFY_QUIET_END not in user_input
+    ):
+        errors[CONF_NOTIFY_QUIET_END] = "quiet_incomplete"
+    elif (
+        CONF_NOTIFY_QUIET_END in user_input
+        and CONF_NOTIFY_QUIET_START not in user_input
+    ):
+        errors[CONF_NOTIFY_QUIET_START] = "quiet_incomplete"
+    return errors
+
+
+def _validate_sound(user_input: dict[str, Any]) -> dict[str, str]:
+    """Return the errors of the sound by field."""
+    errors: dict[str, str] = {}
+    if CONF_SOUND_PLAYER in user_input and CONF_SOUND_MEDIA not in user_input:
+        errors[CONF_SOUND_MEDIA] = "sound_incomplete"
+    elif CONF_SOUND_MEDIA in user_input and CONF_SOUND_PLAYER not in user_input:
+        errors[CONF_SOUND_PLAYER] = "sound_incomplete"
+    for key in (CONF_SOUND_VOLUME, CONF_SOUND_VOLUME_NIGHT):
+        if user_input[key] > user_input[CONF_SOUND_VOLUME_MAX]:
+            errors[key] = "volume_too_high"
+    return errors
+
+
+def _with_whole_numbers(user_input: dict[str, Any]) -> dict[str, Any]:
+    """Return the input with integers instead of floats."""
+    return {
+        key: int(value) if key in WHOLE_NUMBERS else value
+        for key, value in user_input.items()
+    }
+
+
+def _to_reference(hass: HomeAssistant, entity_id: str) -> str:
+    """Return the registry ID of an entity, which survives a new entity ID.
+
+    Entities without a unique ID are not in the registry and keep the entity ID.
+    """
+    entry = er.async_get(hass).async_get(entity_id)
+    return entry.id if entry else entity_id
+
+
+def _to_entity_ids(hass: HomeAssistant, references: list[str]) -> list[str]:
+    """Return the current entity IDs, without entities that were deleted."""
+    registry = er.async_get(hass)
+    return [
+        entity_id
+        for reference in references
+        if (entity_id := er.async_resolve_entity_id(registry, reference))
+    ]
 
 
 def _caregivers_from_form(

@@ -31,6 +31,8 @@
     "delete_sleep": { "service": "mdi:delete-outline" },
     "end_sleep": { "service": "mdi:weather-sunny" },
     "start_sleep": { "service": "mdi:sleep" },
+    "start_sound": { "service": "mdi:music-note" },
+    "stop_sound": { "service": "mdi:music-note-off" },
     "undo_interruption": { "service": "mdi:undo" },
     "update_sleep": { "service": "mdi:pencil-outline" }
   }

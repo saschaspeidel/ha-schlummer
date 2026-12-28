@@ -107,6 +107,8 @@ async def test_add_child(
         PROFILE | {"due_date": "2026-04-12", "sex": "female"},
         SLEEP | {"wake_window_min": 90.0, "wake_window_max": 120.0},
         {"caregivers": [{"label": "Mama", "person": persons[0]}, {"label": "Oma"}]},
+        {},
+        {},
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
@@ -127,6 +129,16 @@ async def test_add_child(
         "wake_window_max": 120,
         "no_naps": False,
         "interruption_minutes": 5,
+        "notify_enabled": False,
+        "notify_recipients": [],
+        "notify_lead_minutes": 15,
+        "sound_automatic": False,
+        "sound_minutes": 45,
+        "sound_fade_minutes": 0,
+        "sound_volume": 15,
+        "sound_volume_night": 10,
+        "sound_volume_max": 30,
+        "sound_light_brightness": 10,
     }
     assert child.subentry_id in entry.runtime_data.children
 
@@ -141,11 +153,15 @@ async def test_reconfigure_clears_optional_fields(
         PROFILE | {"sex": "male"},
         SLEEP | {"wake_window_min": 90, "wake_window_max": 120},
         {},
+        {},
+        {},
     )
     assert entry.subentries["child-a"].title == "Kind C"
     assert entry.subentries["child-a"].data["sex"] == "male"
 
-    result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP, {})
+    result = await submit(
+        hass, await start(hass, entry, "child-a"), PROFILE, SLEEP, {}, {}, {}
+    )
     assert result["reason"] == "reconfigure_successful"
     data = entry.subentries["child-a"].data
     assert not {"sex", "wake_window_min", "wake_window_max"} & set(data)
@@ -162,7 +178,7 @@ async def test_caregivers_keep_their_id(
 
     async def save(*rows: dict[str, str]) -> dict[str, str]:
         result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP)
-        await submit(hass, result, {"caregivers": list(rows)})
+        await submit(hass, result, {"caregivers": list(rows)}, {}, {})
         saved = entry.subentries["child-a"].data["caregivers"]
         return {caregiver["label"]: caregiver["id"] for caregiver in saved}
 
@@ -265,7 +281,7 @@ async def test_invalid_caregivers(
         "caregivers",
         {"caregivers": error},
     )
-    result = await submit(hass, result, {})
+    result = await submit(hass, result, {}, {}, {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
@@ -283,3 +299,99 @@ def test_translations_have_the_same_keys() -> None:
         for language in ("en", "de")
     )
     assert english == german
+
+
+MEDIA = {
+    "media_content_id": "media-source://media_source/local/rain.mp3",
+    "media_content_type": "audio/mpeg",
+}
+
+
+def suggested(result: SubentryFlowResult) -> dict[str, Any]:
+    """Return the values a form is filled with."""
+    schema = result["data_schema"]
+    assert schema is not None
+    return {
+        str(key): key.description["suggested_value"]
+        for key in schema.schema
+        if key.description and "suggested_value" in key.description
+    }
+
+
+async def test_notifications_and_sound(
+    hass: HomeAssistant, entry: MockConfigEntry, entity_registry: er.EntityRegistry
+) -> None:
+    """Entities are stored so that a new entity ID does not matter."""
+    phone = entity_registry.async_get_or_create("notify", "test", "phone")
+    player = entity_registry.async_get_or_create("media_player", "test", "player")
+    notifications = {
+        "notify_enabled": True,
+        "notify_recipients": [phone.entity_id, "notify.without_registry"],
+        "notify_quiet_start": "21:00:00",
+        "notify_quiet_end": "06:00:00",
+    }
+    sound = {
+        "sound_player": player.entity_id,
+        "sound_media": MEDIA,
+        "sound_light": "light.lamp",
+    }
+    result = await submit(
+        hass, await start(hass, entry, "child-a"), PROFILE, SLEEP, {}, notifications
+    )
+    assert result["step_id"] == "sound"
+    await submit(hass, result, sound)
+    data = entry.subentries["child-a"].data
+    assert data["notify_recipients"] == [phone.id, "notify.without_registry"]
+    assert (data["sound_player"], data["sound_light"]) == (player.id, "light.lamp")
+
+    # The form shows the current entity IDs and leaves out what was deleted
+    entity_registry.async_update_entity(
+        phone.entity_id, new_entity_id="notify.new_name"
+    )
+    entity_registry.async_remove(player.entity_id)
+    result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP, {})
+    assert suggested(result)["notify_recipients"] == [
+        "notify.new_name",
+        "notify.without_registry",
+    ]
+    values = suggested(await submit(hass, result, notifications))
+    assert "sound_player" not in values
+    assert values["sound_light"] == "light.lamp"
+    assert values["sound_media"] == MEDIA
+
+
+@pytest.mark.parametrize(
+    ("steps", "errors"),
+    [
+        ([{"notify_enabled": True}], {"notify_recipients": "recipients_empty"}),
+        (
+            [{"notify_quiet_start": "21:00:00"}],
+            {"notify_quiet_end": "quiet_incomplete"},
+        ),
+        (
+            [{"notify_quiet_end": "06:00:00"}],
+            {"notify_quiet_start": "quiet_incomplete"},
+        ),
+        (
+            [{}, {"sound_player": "media_player.x"}],
+            {"sound_media": "sound_incomplete"},
+        ),
+        ([{}, {"sound_media": MEDIA}], {"sound_player": "sound_incomplete"}),
+        (
+            [{}, {"sound_volume": 40, "sound_volume_night": 31}],
+            {
+                "sound_volume": "volume_too_high",
+                "sound_volume_night": "volume_too_high",
+            },
+        ),
+    ],
+)
+async def test_invalid_notifications_and_sound(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    steps: list[dict[str, Any]],
+    errors: dict[str, str],
+) -> None:
+    """The last two steps explain what is wrong."""
+    result = await submit(hass, await start(hass, entry), PROFILE, SLEEP, {}, *steps)
+    assert result["errors"] == errors

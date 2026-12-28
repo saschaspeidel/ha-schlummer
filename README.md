@@ -2,8 +2,8 @@
 
 Schlummer is a local sleep tracker for children, for Home Assistant 2026.12.2 or later.
 
-> **In development.** Recording sleep, the suggestions and the card work.
-> Notifications, sounds and growth charts are not available yet.
+> **In development.** Recording sleep, the suggestions, the card,
+> notifications and sounds work. Growth charts are not available yet.
 
 The suggested sleep times are rough guidance, not medical advice.
 
@@ -28,6 +28,7 @@ device_id: 0123456789abcdef0123456789abcdef # The visual editor fills it in
 name: Kind A # Optional, instead of the name of the device
 show_actions: true
 show_caregiver: true
+show_sound: true
 show_suggestion: true
 show_today: true
 show_history: true
@@ -48,7 +49,37 @@ Every child is a device with these entities:
 
 `start_sleep`, `add_interruption`, `undo_interruption` and `end_sleep` record what
 happens now. `create_sleep`, `update_sleep` and `delete_sleep` change the records
-afterwards. Every action returns the sleep phase if you ask for a response.
+afterwards. All of them return the sleep phase if you ask for a response. `start_sound`
+and `stop_sound` control the sound.
+
+## Notifications
+
+Schlummer can tell several recipients before the suggested sleep. There is at most one
+message per suggestion. In the companion app, the message has a button **Fell asleep**
+and disappears as soon as the child sleeps. During the quiet hours nothing is sent. If
+the suggestion is still valid afterwards, the message follows.
+
+At the same time, the event `schlummer_tired` is fired, even without recipients and
+during quiet hours. Its data are `device_id`, `name`, `type` (`nap` or `night`),
+`earliest`, `suggested` and `latest`.
+
+## Sound to fall asleep
+
+Select a media player and an audio file from the media of Home Assistant in the settings
+of the child. No sounds are included.
+
+- The sound starts from the card, with the action `start_sound`, or automatically when the
+  child falls asleep. The timer stops it, also after a restart of Home Assistant.
+- Schlummer sets the volume before it plays anything and never above the maximum. If
+  somebody turns the player up during the sound, it is set back. A player whose volume
+  cannot be set is not used.
+- Afterwards the previous volume returns, but only once the player has really stopped.
+- If the player can repeat, the file is repeated. Otherwise use a file as long as the
+  timer.
+- At night, a quieter volume applies, and a light that is on can be dimmed. A light that
+  is off stays off.
+- Problems with the player never prevent the sleep from being recorded. The card shows
+  the reason.
 
 ## How it calculates
 

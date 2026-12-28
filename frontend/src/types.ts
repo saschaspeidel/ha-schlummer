@@ -58,6 +58,14 @@ export interface Suggestion {
   bedtime: string | null;
 }
 
+/** The sound to fall asleep to. It is playing if there is an end. */
+export interface Sound {
+  ends_at: string | null;
+  minutes: number;
+  /** Why it did not start, as a translation key of the integration. */
+  error: string | null;
+}
+
 export interface Caregiver {
   id: string;
   label: string;
@@ -72,6 +80,8 @@ export interface LiveView {
   current: SleepPhase | null;
   since: string | null;
   suggestion: Suggestion | null;
+  /** Null if no sound is set up. */
+  sound: Sound | null;
   interruption_minutes: number;
   caregivers: Caregiver[];
   preselected_caregiver: string | null;
@@ -88,6 +98,7 @@ export interface CardConfig {
   name?: string;
   show_actions?: boolean;
   show_caregiver?: boolean;
+  show_sound?: boolean;
   show_suggestion?: boolean;
   show_today?: boolean;
   show_history?: boolean;

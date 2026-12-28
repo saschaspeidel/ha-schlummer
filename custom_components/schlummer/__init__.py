@@ -24,6 +24,8 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
 from .frontend import async_load_card, async_serve_card
 from .manager import ChildManager
+from .notifications import TiredNotifier
+from .runtime import async_get_runtime
 from .services import async_setup_services
 from .settings import ChildSettings
 from .storage import ChildIndex, ChildStore, KnownChild
@@ -69,6 +71,7 @@ async def _async_setup_children(
     """Do the actual setup."""
     index = ChildIndex(hass)
     await index.async_load()
+    runtime = await async_get_runtime(hass)
 
     device_registry = dr.async_get(hass)
     children: dict[str, ChildManager] = {}
@@ -80,19 +83,23 @@ async def _async_setup_children(
             hass, child_id, subentry.title, ChildSettings.from_config(subentry.data)
         )
         entry.async_on_unload(await manager.async_start())
+        entry.async_on_unload(manager.sound.async_restore(runtime))
         current[child_id] = KnownChild(name=subentry.title, config=dict(subentry.data))
-        device_registry.async_get_or_create(
+        device = device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
             config_subentry_id=child_id,
             entry_type=dr.DeviceEntryType.SERVICE,
             identifiers={(DOMAIN, child_id)},
             name=subentry.title,
         )
+        notifier = TiredNotifier(hass, manager, runtime, device.id)
+        entry.async_on_unload(notifier.async_start())
         # The child may have been restored
         ir.async_delete_issue(hass, DOMAIN, removed_child_issue_id(child_id))
 
     removed = await _async_find_removed_children(hass, index, current)
     await index.async_replace(current | removed)
+    runtime.async_keep(current)
 
     entry.async_on_unload(async_load_card(hass))
     entry.runtime_data = SchlummerData(index=index, children=children)
@@ -112,6 +119,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -
     The records stay on disk on purpose. Setting up the integration again offers
     to restore or to delete them.
     """
+    await (await async_get_runtime(hass)).async_remove()
     index = ChildIndex(hass)
     await index.async_load()
     for child_id in index.children:

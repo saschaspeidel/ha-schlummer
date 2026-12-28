@@ -189,6 +189,43 @@ describe("recording", () => {
   });
 });
 
+describe("sound", () => {
+  const showSound = async (endsAt: string | null, error: string | null = null): Promise<void> => {
+    await show();
+    mock.send(makeView({ sound: { ends_at: endsAt, minutes: 45, error } }));
+    await settle();
+  };
+
+  it("starts with one tap and tells why it did not work", async () => {
+    await showSound(null, "sound_player_unavailable");
+    expect(text()).toContain("exceptions.sound_player_unavailable.message");
+    button("Start for 45").click();
+    expect(mock.callService.mock.calls[0]?.slice(1, 3)).toEqual([
+      "start_sound",
+      { device_id: "d1" },
+    ]);
+  });
+
+  it("shows the timer, changes it and stops", async () => {
+    await showSound("2026-12-02T12:29:30+00:00");
+    expect(text()).toContain("30 min left");
+    button("60 minutes").click();
+    await settle();
+    button("Stop").click();
+    expect(mock.callService.mock.calls.map((call) => call.slice(1, 3))).toEqual([
+      ["start_sound", { device_id: "d1", duration: 60 }],
+      ["stop_sound", { device_id: "d1" }],
+    ]);
+  });
+
+  it("is hidden without a sound", async () => {
+    await show();
+    mock.send(makeView());
+    await settle();
+    expect(text()).not.toContain("Sound");
+  });
+});
+
 describe("dialog", () => {
   const dialog = (): SleepDialog => {
     const found = card.shadowRoot?.querySelector<SleepDialog>("schlummer-sleep-dialog");

@@ -40,6 +40,7 @@ export function makeView(changes: Partial<LiveView> = {}): LiveView {
     current: null,
     since: "2026-12-02T10:30:40+00:00",
     suggestion: null,
+    sound: null,
     interruption_minutes: 5,
     caregivers: [
       { id: "c1", label: "Mama" },
