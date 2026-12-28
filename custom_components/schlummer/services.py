@@ -160,7 +160,16 @@ async def _delete_sleep(manager: ChildManager, call: ServiceCall) -> SleepPhase:
     )
 
 
+async def _start_sound(manager: ChildManager, call: ServiceCall) -> None:
+    await manager.sound.async_start(call.data.get(ATTR_DURATION))
+
+
+async def _stop_sound(manager: ChildManager, _call: ServiceCall) -> None:
+    await manager.sound.async_stop()
+
+
 type _Handler = Callable[[ChildManager, ServiceCall], Awaitable[SleepPhase]]
+type _SoundHandler = Callable[[ChildManager, ServiceCall], Awaitable[None]]
 
 # Name -> handler and fields besides the device
 ACTIONS: Final[dict[str, tuple[_Handler, dict[Any, Any]]]] = {
@@ -186,6 +195,11 @@ ACTIONS: Final[dict[str, tuple[_Handler, dict[Any, Any]]]] = {
         {**_EXISTING, probatio.Optional(ATTR_START): _point_in_time, **_DETAILS},
     ),
     "delete_sleep": (_delete_sleep, _EXISTING),
+}
+
+SOUND_ACTIONS: Final[dict[str, tuple[_SoundHandler, dict[Any, Any]]]] = {
+    "start_sound": (_start_sound, {probatio.Optional(ATTR_DURATION): _DURATION}),
+    "stop_sound": (_stop_sound, {}),
 }
 
 
@@ -221,5 +235,17 @@ def async_setup_services(hass: HomeAssistant) -> None:
             supports_response=SupportsResponse.OPTIONAL,
         )
 
+    def register_sound(
+        name: str, handler: _SoundHandler, fields: dict[Any, Any]
+    ) -> None:
+        async def handle(call: ServiceCall) -> None:
+            await handler(async_get_manager(hass, call.data[ATTR_DEVICE_ID]), call)
+
+        hass.services.async_register(
+            DOMAIN, name, handle, schema=probatio.Schema({**_CHILD, **fields})
+        )
+
     for name, (handler, fields) in ACTIONS.items():
         register(name, handler, fields)
+    for name, (sound_handler, fields) in SOUND_ACTIONS.items():
+        register_sound(name, sound_handler, fields)

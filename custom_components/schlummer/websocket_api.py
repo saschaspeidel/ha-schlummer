@@ -27,6 +27,7 @@ from .logic import DaySummary, NightSummary, day_of
 from .manager import ChildManager
 from .models import SleepPhase
 from .services import async_get_manager
+from .sounds import SoundPlayer
 
 # Days in the live view of the card, today included
 LIVE_DAYS: Final = 7
@@ -104,6 +105,17 @@ def _period(manager: ChildManager, first: date, last: date) -> dict[str, Any]:
     }
 
 
+def _sound(sound: SoundPlayer) -> dict[str, Any] | None:
+    """Return the state of the sound, or None if no sound is set up."""
+    if sound.settings is None:
+        return None
+    return {
+        "ends_at": _time(sound.session.ends_at) if sound.session else None,
+        "minutes": sound.settings.duration.total_seconds() / 60,
+        "error": sound.error,
+    }
+
+
 def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
     """Return everything the card shows without further requests."""
     overview = manager.overview
@@ -128,6 +140,7 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
         }
         if suggestion
         else None,
+        "sound": _sound(manager.sound),
         "interruption_minutes": settings.interruption.total_seconds() / 60,
         "caregivers": [
             {"id": item.caregiver_id, "label": item.label}

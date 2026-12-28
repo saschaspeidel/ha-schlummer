@@ -20,8 +20,24 @@ from .const import (
     CONF_NIGHT_END,
     CONF_NIGHT_START,
     CONF_NO_NAPS,
+    CONF_NOTIFY_ENABLED,
+    CONF_NOTIFY_LEAD_MINUTES,
+    CONF_NOTIFY_QUIET_END,
+    CONF_NOTIFY_QUIET_START,
+    CONF_NOTIFY_RECIPIENTS,
+    CONF_SOUND_AUTOMATIC,
+    CONF_SOUND_FADE_MINUTES,
+    CONF_SOUND_LIGHT,
+    CONF_SOUND_LIGHT_BRIGHTNESS,
+    CONF_SOUND_MEDIA,
+    CONF_SOUND_MINUTES,
+    CONF_SOUND_PLAYER,
+    CONF_SOUND_VOLUME,
+    CONF_SOUND_VOLUME_MAX,
+    CONF_SOUND_VOLUME_NIGHT,
     CONF_WAKE_WINDOW_MAX,
     CONF_WAKE_WINDOW_MIN,
+    DEFAULT_NOTIFY_LEAD_MINUTES,
 )
 
 
@@ -48,6 +64,82 @@ class WakeWindow:
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
+class NotificationSettings:
+    """When to tell whom that the child gets tired.
+
+    Entities are stored by their registry ID, as an entity ID can be renamed.
+    """
+
+    enabled: bool = False
+    recipients: tuple[str, ...] = ()
+    lead: timedelta = timedelta(minutes=DEFAULT_NOTIFY_LEAD_MINUTES)
+    quiet_start: time | None = None
+    quiet_end: time | None = None
+
+    def is_quiet(self, local_time: time) -> bool:
+        """Return if no message may be sent at a time of day."""
+        if self.quiet_start is None or self.quiet_end is None:
+            return False
+        if self.quiet_start <= self.quiet_end:
+            return self.quiet_start <= local_time < self.quiet_end
+        return local_time >= self.quiet_start or local_time < self.quiet_end
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class SoundSettings:
+    """What to play where. Volumes are between 0 and 1."""
+
+    player: str
+    media_id: str
+    media_type: str
+    automatic: bool
+    duration: timedelta
+    fade: timedelta
+    volume: float
+    volume_night: float
+    volume_max: float
+    light: str | None
+    # In percent
+    light_brightness: int
+
+
+def _notifications(config: Mapping[str, Any]) -> NotificationSettings:
+    """Read the settings of the notifications, missing before version 0.2."""
+    quiet_start = config.get(CONF_NOTIFY_QUIET_START)
+    quiet_end = config.get(CONF_NOTIFY_QUIET_END)
+    return NotificationSettings(
+        enabled=config.get(CONF_NOTIFY_ENABLED, False),
+        recipients=tuple(config.get(CONF_NOTIFY_RECIPIENTS, ())),
+        lead=timedelta(
+            minutes=config.get(CONF_NOTIFY_LEAD_MINUTES, DEFAULT_NOTIFY_LEAD_MINUTES)
+        ),
+        quiet_start=time.fromisoformat(quiet_start) if quiet_start else None,
+        quiet_end=time.fromisoformat(quiet_end) if quiet_end else None,
+    )
+
+
+def _sound(config: Mapping[str, Any]) -> SoundSettings | None:
+    """Read the settings of the sound, or None if no sound is set up."""
+    if CONF_SOUND_PLAYER not in config or CONF_SOUND_MEDIA not in config:
+        return None
+    media = config[CONF_SOUND_MEDIA]
+    maximum = config[CONF_SOUND_VOLUME_MAX] / 100
+    return SoundSettings(
+        player=config[CONF_SOUND_PLAYER],
+        media_id=media["media_content_id"],
+        media_type=media["media_content_type"],
+        automatic=config[CONF_SOUND_AUTOMATIC],
+        duration=timedelta(minutes=config[CONF_SOUND_MINUTES]),
+        fade=timedelta(minutes=config[CONF_SOUND_FADE_MINUTES]),
+        volume=min(config[CONF_SOUND_VOLUME] / 100, maximum),
+        volume_night=min(config[CONF_SOUND_VOLUME_NIGHT] / 100, maximum),
+        volume_max=maximum,
+        light=config.get(CONF_SOUND_LIGHT),
+        light_brightness=config[CONF_SOUND_LIGHT_BRIGHTNESS],
+    )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
 class ChildSettings:
     """Settings of a child in the types the sleep logic works with."""
 
@@ -60,6 +152,9 @@ class ChildSettings:
     no_naps: bool = False
     interruption: timedelta = timedelta(minutes=5)
     caregivers: tuple[Caregiver, ...] = ()
+    notifications: NotificationSettings = NotificationSettings()
+    # None if no sound is set up
+    sound: SoundSettings | None = None
 
     @classmethod
     def from_config(cls, config: Mapping[str, Any]) -> Self:
@@ -87,4 +182,6 @@ class ChildSettings:
                 )
                 for item in config[CONF_CAREGIVERS]
             ),
+            notifications=_notifications(config),
+            sound=_sound(config),
         )

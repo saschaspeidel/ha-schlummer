@@ -36,12 +36,41 @@ CONF_CAREGIVER_PERSON_ID: Final = "person_id"
 # entity ID can be renamed at any time.
 CONF_CAREGIVER_PERSON: Final = "person"
 
+CONF_NOTIFY_ENABLED: Final = "notify_enabled"
+CONF_NOTIFY_LEAD_MINUTES: Final = "notify_lead_minutes"
+CONF_NOTIFY_QUIET_END: Final = "notify_quiet_end"
+CONF_NOTIFY_QUIET_START: Final = "notify_quiet_start"
+CONF_NOTIFY_RECIPIENTS: Final = "notify_recipients"
+
+CONF_SOUND_AUTOMATIC: Final = "sound_automatic"
+CONF_SOUND_FADE_MINUTES: Final = "sound_fade_minutes"
+CONF_SOUND_LIGHT: Final = "sound_light"
+CONF_SOUND_LIGHT_BRIGHTNESS: Final = "sound_light_brightness"
+CONF_SOUND_MEDIA: Final = "sound_media"
+CONF_SOUND_MINUTES: Final = "sound_minutes"
+CONF_SOUND_PLAYER: Final = "sound_player"
+CONF_SOUND_VOLUME: Final = "sound_volume"
+CONF_SOUND_VOLUME_MAX: Final = "sound_volume_max"
+CONF_SOUND_VOLUME_NIGHT: Final = "sound_volume_night"
+
 SEX_FEMALE: Final = "female"
 SEX_MALE: Final = "male"
 
 DEFAULT_INTERRUPTION_MINUTES: Final = 5
 DEFAULT_NIGHT_END: Final = "07:00:00"
 DEFAULT_NIGHT_START: Final = "19:00:00"
+
+DEFAULT_NOTIFY_LEAD_MINUTES: Final = 15
+
+# Volumes in percent. They start low, as nobody knows how loud a player is.
+DEFAULT_SOUND_LIGHT_BRIGHTNESS: Final = 10
+DEFAULT_SOUND_MINUTES: Final = 45
+DEFAULT_SOUND_VOLUME: Final = 15
+DEFAULT_SOUND_VOLUME_MAX: Final = 30
+DEFAULT_SOUND_VOLUME_NIGHT: Final = 10
+
+# Fired before the suggested sleep, for automations
+EVENT_TIRED: Final = "schlummer_tired"
 
 # Plausible distance between due date and birth. A child born after 21 weeks of
 # pregnancy arrives about 19 weeks early, one born after 44 weeks 4 weeks late.

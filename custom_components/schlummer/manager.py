@@ -31,6 +31,7 @@ from .logic import (
 )
 from .models import ChildRecords, Interruption, SleepLocation, SleepPhase, SleepType
 from .settings import Caregiver, ChildSettings
+from .sounds import SoundPlayer
 from .storage import ChildStore
 
 # Two people who react to the same cry tap within a few seconds. The same goes
@@ -93,6 +94,13 @@ class ChildManager:
         self._store = ChildStore(hass, child_id)
         self._listeners: set[CALLBACK_TYPE] = set()
         self.overview = self._create_overview()
+        self.sound = SoundPlayer(
+            hass,
+            child_id,
+            settings.sound,
+            is_night=lambda: self._classify(dt_util.utcnow()) is SleepType.NIGHT,
+            on_change=self._notify,
+        )
 
     @property
     def records(self) -> ChildRecords:
@@ -146,14 +154,15 @@ class ChildManager:
             else self._resolve_caregiver(caregiver)
         )
 
+        started = False
+
         def change(sleeps: list[SleepPhase]) -> SleepPhase:
+            nonlocal started
             if (running := _running(sleeps)) is not None:
                 return running
             phase = SleepPhase(
                 phase_id=uuid.uuid4().hex,
-                sleep_type=classify(
-                    now, self.settings, dt_util.get_default_time_zone()
-                ),
+                sleep_type=self._classify(now),
                 start=now,
                 caregiver_id=chosen.caregiver_id if chosen else None,
                 caregiver_label=chosen.label if chosen else None,
@@ -162,9 +171,14 @@ class ChildManager:
                 changed_at=now,
             )
             self._put(sleeps, phase)
+            started = True
             return phase
 
-        return await self._async_change(change)
+        result = await self._async_change(change)
+        if started:
+            # Runs in the background. Problems with the player end there.
+            self.sound.async_start_automatically()
+        return result
 
     async def async_end_sleep(self, user_id: str | None) -> SleepPhase:
         """End the running sleep phase.
@@ -245,9 +259,7 @@ class ChildManager:
         def change(sleeps: list[SleepPhase]) -> SleepPhase:
             phase = SleepPhase(
                 phase_id=uuid.uuid4().hex,
-                sleep_type=classify(
-                    start, self.settings, dt_util.get_default_time_zone()
-                ),
+                sleep_type=self._classify(start),
                 start=start,
                 created_by=user_id,
                 changed_by=user_id,
@@ -405,8 +417,17 @@ class ChildManager:
     def _async_refresh(self, _now: datetime | None = None) -> None:
         """Calculate the results again and tell everybody who listens."""
         self.overview = self._create_overview()
+        self._notify()
+
+    @callback
+    def _notify(self) -> None:
+        """Tell everybody who listens."""
         for listener in list(self._listeners):
             listener()
+
+    def _classify(self, start: datetime) -> SleepType:
+        """Return the type of sleep that starts at a point in time."""
+        return classify(start, self.settings, dt_util.get_default_time_zone())
 
     def _create_overview(self) -> Overview:
         """Run the sleep logic for the current time."""

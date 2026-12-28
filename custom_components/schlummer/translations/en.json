@@ -31,7 +31,11 @@
         "caregiver_label_empty": "Every caregiver needs a name.",
         "caregiver_label_exists": "Two caregivers have the same name.",
         "person_unknown": "This person does not exist or cannot be used because it has no unique ID.",
-        "person_exists": "The same person is selected twice."
+        "person_exists": "The same person is selected twice.",
+        "recipients_empty": "Select at least one recipient, or turn off the notifications.",
+        "quiet_incomplete": "Enter the start and the end of the quiet hours, or leave both fields empty.",
+        "sound_incomplete": "Select a media player and a sound, or leave both fields empty.",
+        "volume_too_high": "The volume must not be above the maximum volume."
       },
       "step": {
         "profile": {
@@ -71,6 +75,47 @@
           "description": "Who puts the child to bed? You can link a person from Home Assistant, who is then preselected when logged in. Without a link, the name is enough.",
           "data": {
             "caregivers": "Caregivers"
+          }
+        },
+        "notifications": {
+          "title": "Notifications",
+          "description": "Schlummer tells you before the child gets tired. There is at most one message per suggestion, and it disappears as soon as the child is asleep.",
+          "data": {
+            "notify_enabled": "Send notifications",
+            "notify_recipients": "Recipients",
+            "notify_lead_minutes": "Lead time",
+            "notify_quiet_start": "Quiet hours start at",
+            "notify_quiet_end": "Quiet hours end at"
+          },
+          "data_description": {
+            "notify_recipients": "In the companion app, the message has a button \"Fell asleep\".",
+            "notify_lead_minutes": "The message is sent this long before the suggested sleep.",
+            "notify_quiet_start": "Optional. No message is sent during the quiet hours.",
+            "notify_quiet_end": "Optional. A held back message is still sent afterwards if the suggestion is still valid."
+          }
+        },
+        "sound": {
+          "title": "Sound to fall asleep",
+          "description": "Optional. Leave media player and sound empty if you do not need one. Schlummer never sets the player louder than the maximum volume. Check once at the child's bed how loud that is.",
+          "data": {
+            "sound_player": "Media player",
+            "sound_media": "Sound",
+            "sound_automatic": "Start automatically with \"Fell asleep\"",
+            "sound_minutes": "Timer",
+            "sound_fade_minutes": "Fade out",
+            "sound_volume": "Volume during the day",
+            "sound_volume_night": "Volume at night",
+            "sound_volume_max": "Maximum volume",
+            "sound_light": "Light to dim at night",
+            "sound_light_brightness": "Brightness of the light"
+          },
+          "data_description": {
+            "sound_player": "Home Assistant must be able to set the volume of the player.",
+            "sound_media": "An audio file from the media of Home Assistant. If the player cannot repeat, it should be as long as the timer.",
+            "sound_minutes": "Afterwards the sound stops, and the previous volume is restored.",
+            "sound_fade_minutes": "The sound gets quieter this long before the end. 0 turns the fading off.",
+            "sound_volume_max": "If somebody turns up the player during the sound, Schlummer sets it back to this value.",
+            "sound_light": "Optional. Dimmed when the sound starts at night. A light that is off stays off."
           }
         }
       }
@@ -171,6 +216,18 @@
     },
     "unknown_child": {
       "message": "This child does not exist or Schlummer is not running."
+    },
+    "sound_not_set_up": {
+      "message": "No sound is set up for this child."
+    },
+    "sound_player_unavailable": {
+      "message": "The media player cannot be reached."
+    },
+    "sound_player_unsupported": {
+      "message": "The media player cannot play files, or its volume cannot be set."
+    },
+    "sound_failed": {
+      "message": "The media player did not start the sound."
     }
   },
   "entity": {
@@ -404,6 +461,36 @@
           "description": "If set, the action fails if the entry has been changed since this revision."
         }
       }
+    },
+    "start_sound": {
+      "name": "Start sound",
+      "description": "Starts the configured sound to fall asleep. If it is already playing, only the timer starts again.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The device of the child."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Time until the stop in minutes. Without it, the setting of the child applies."
+        }
+      }
+    },
+    "stop_sound": {
+      "name": "Stop sound",
+      "description": "Stops the sound and restores the previous volume.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The device of the child."
+        }
+      }
     }
+  },
+  "common": {
+    "tired": "{name} is getting tired",
+    "suggested_nap": "Nap suggested around {time}",
+    "suggested_night": "Night sleep suggested around {time}",
+    "fell_asleep": "Fell asleep"
   }
 }

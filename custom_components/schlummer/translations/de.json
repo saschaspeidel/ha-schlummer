@@ -31,7 +31,11 @@
         "caregiver_label_empty": "Jede Bezugsperson braucht einen Namen.",
         "caregiver_label_exists": "Zwei Bezugspersonen haben denselben Namen.",
         "person_unknown": "Diese Person gibt es nicht, oder sie ist ohne eindeutige ID nicht nutzbar.",
-        "person_exists": "Dieselbe Person ist doppelt ausgewählt."
+        "person_exists": "Dieselbe Person ist doppelt ausgewählt.",
+        "recipients_empty": "Wähle mindestens einen Empfänger aus oder schalte die Benachrichtigungen aus.",
+        "quiet_incomplete": "Gib Beginn und Ende der Ruhezeit an oder lass beide Felder leer.",
+        "sound_incomplete": "Wähle einen Media Player und ein Geräusch aus oder lass beide Felder leer.",
+        "volume_too_high": "Die Lautstärke darf nicht über der Maximallautstärke liegen."
       },
       "step": {
         "profile": {
@@ -71,6 +75,47 @@
           "description": "Wer bringt das Kind ins Bett? Du kannst eine Person aus Home Assistant verknüpfen, sie wird dann bei Anmeldung vorausgewählt. Ohne Verknüpfung genügt der Name.",
           "data": {
             "caregivers": "Bezugspersonen"
+          }
+        },
+        "notifications": {
+          "title": "Benachrichtigungen",
+          "description": "Schlummer sagt Bescheid, bevor das Kind müde wird. Pro Empfehlung kommt höchstens eine Nachricht, und sie verschwindet, sobald das Kind schläft.",
+          "data": {
+            "notify_enabled": "Benachrichtigungen senden",
+            "notify_recipients": "Empfänger",
+            "notify_lead_minutes": "Vorlauf",
+            "notify_quiet_start": "Ruhezeit beginnt um",
+            "notify_quiet_end": "Ruhezeit endet um"
+          },
+          "data_description": {
+            "notify_recipients": "In der Companion-App hat die Nachricht eine Schaltfläche „Eingeschlafen“.",
+            "notify_lead_minutes": "So lange vor dem empfohlenen Schlaf kommt die Nachricht.",
+            "notify_quiet_start": "Optional. In der Ruhezeit kommt keine Nachricht.",
+            "notify_quiet_end": "Optional. Danach kommt eine ausgefallene Nachricht noch, solange die Empfehlung gilt."
+          }
+        },
+        "sound": {
+          "title": "Einschlafgeräusch",
+          "description": "Optional. Lass Media Player und Geräusch leer, wenn du kein Geräusch brauchst. Schlummer stellt den Player nie lauter als die Maximallautstärke. Prüfe einmal am Bett des Kindes, wie laut das ist.",
+          "data": {
+            "sound_player": "Media Player",
+            "sound_media": "Geräusch",
+            "sound_automatic": "Bei „Eingeschlafen“ automatisch starten",
+            "sound_minutes": "Timer",
+            "sound_fade_minutes": "Ausblenden",
+            "sound_volume": "Lautstärke am Tag",
+            "sound_volume_night": "Lautstärke in der Nacht",
+            "sound_volume_max": "Maximallautstärke",
+            "sound_light": "Lampe in der Nacht dimmen",
+            "sound_light_brightness": "Helligkeit der Lampe"
+          },
+          "data_description": {
+            "sound_player": "Der Player muss seine Lautstärke von Home Assistant einstellen lassen.",
+            "sound_media": "Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, sollte sie so lang sein wie der Timer.",
+            "sound_minutes": "Danach stoppt das Geräusch, und die vorherige Lautstärke kehrt zurück.",
+            "sound_fade_minutes": "So lange vor dem Ende wird das Geräusch leiser. 0 schaltet das Ausblenden aus.",
+            "sound_volume_max": "Dreht jemand den Player während des Geräuschs lauter, stellt Schlummer ihn auf diesen Wert zurück.",
+            "sound_light": "Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus."
           }
         }
       }
@@ -171,6 +216,18 @@
     },
     "unknown_child": {
       "message": "Dieses Kind gibt es nicht, oder Schlummer läuft gerade nicht."
+    },
+    "sound_not_set_up": {
+      "message": "Für dieses Kind ist kein Geräusch eingerichtet."
+    },
+    "sound_player_unavailable": {
+      "message": "Der Media Player ist nicht erreichbar."
+    },
+    "sound_player_unsupported": {
+      "message": "Der Media Player kann keine Dateien abspielen, oder seine Lautstärke lässt sich nicht einstellen."
+    },
+    "sound_failed": {
+      "message": "Der Media Player hat das Geräusch nicht gestartet."
     }
   },
   "entity": {
@@ -404,6 +461,36 @@
           "description": "Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde."
         }
       }
+    },
+    "start_sound": {
+      "name": "Geräusch starten",
+      "description": "Startet das eingestellte Einschlafgeräusch. Läuft es schon, beginnt nur der Timer neu.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Zeit bis zum Stopp in Minuten. Ohne Angabe gilt die Einstellung des Kindes."
+        }
+      }
+    },
+    "stop_sound": {
+      "name": "Geräusch stoppen",
+      "description": "Stoppt das Einschlafgeräusch und stellt die vorherige Lautstärke wieder her.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        }
+      }
     }
+  },
+  "common": {
+    "tired": "{name} wird langsam müde",
+    "suggested_nap": "Nickerchen gegen {time} empfohlen",
+    "suggested_night": "Nachtschlaf gegen {time} empfohlen",
+    "fell_asleep": "Eingeschlafen"
   }
 }
