@@ -10,6 +10,8 @@
     },
     "sensor": {
       "bedtime": { "default": "mdi:weather-night" },
+      "height": { "default": "mdi:human-male-height" },
+      "height_percentile": { "default": "mdi:chart-bell-curve-cumulative" },
       "last_caregiver": { "default": "mdi:account-heart-outline" },
       "last_night_awake": { "default": "mdi:eye-outline" },
       "last_night_interruptions": { "default": "mdi:bell-sleep-outline" },
@@ -22,18 +24,24 @@
       },
       "today_awake": { "default": "mdi:eye-outline" },
       "today_nap_sleep": { "default": "mdi:sleep" },
-      "today_naps": { "default": "mdi:counter" }
+      "today_naps": { "default": "mdi:counter" },
+      "weight": { "default": "mdi:scale" },
+      "weight_percentile": { "default": "mdi:chart-bell-curve-cumulative" }
     }
   },
   "services": {
     "add_interruption": { "service": "mdi:bell-sleep-outline" },
+    "create_measurement": { "service": "mdi:scale" },
     "create_sleep": { "service": "mdi:playlist-plus" },
+    "delete_measurement": { "service": "mdi:delete-outline" },
     "delete_sleep": { "service": "mdi:delete-outline" },
     "end_sleep": { "service": "mdi:weather-sunny" },
+    "export_csv": { "service": "mdi:file-export-outline" },
     "start_sleep": { "service": "mdi:sleep" },
     "start_sound": { "service": "mdi:music-note" },
     "stop_sound": { "service": "mdi:music-note-off" },
     "undo_interruption": { "service": "mdi:undo" },
+    "update_measurement": { "service": "mdi:pencil-outline" },
     "update_sleep": { "service": "mdi:pencil-outline" }
   }
 }

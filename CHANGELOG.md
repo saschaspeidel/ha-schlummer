@@ -4,7 +4,9 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.0.0] - 2026-12-28
+
+First release.
 
 ### Added
 
@@ -23,3 +25,8 @@ All notable changes are listed here. The format follows
 - Message before the child gets tired, with lead time, quiet hours and a button in the
   companion app, and the event `schlummer_tired` for automations
 - Sound to fall asleep with a timer, fading and a maximum volume
+- Weight and height with sensors, actions and a chart with the percentiles of the WHO
+- Export of sleep and measurements as CSV, as a download in the card and as an action
+- Documentation in English and German with examples and troubleshooting
+
+[1.0.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.0.0

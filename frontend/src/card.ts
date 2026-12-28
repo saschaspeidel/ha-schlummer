@@ -8,17 +8,25 @@
 import { LitElement, css, html, nothing, svg } from "lit";
 import { property, query, state } from "lit/decorators.js";
 
-import "./dialog";
-import type { RunAction, SleepDialog } from "./dialog";
+import type { RunAction } from "./entry-dialog";
+import "./export-dialog";
+import type { Download, ExportDialog } from "./export-dialog";
+import "./growth-section";
 import { type TextKey, type Translate, createTranslate } from "./localize";
+import "./measurement-dialog";
+import type { MeasurementDialog } from "./measurement-dialog";
 import { type Segment, netSeconds, segmentsOfDay } from "./sleep";
+import "./sleep-dialog";
+import type { SleepDialog } from "./sleep-dialog";
 import { sharedStyles } from "./styles";
 import { Clock, MINUTE, formatDuration, formatShort } from "./time";
 import type {
   CardConfig,
   DaySummary,
+  GrowthCurves,
   HomeAssistant,
   LiveView,
+  Measurement,
   SleepPhase,
   Sound,
   Suggestion,
@@ -46,6 +54,8 @@ const SECTIONS = {
   show_suggestion: "configSuggestion",
   show_today: "configToday",
   show_history: "configHistory",
+  show_growth: "configGrowth",
+  show_export: "configExport",
 } as const satisfies Partial<Record<keyof CardConfig, TextKey>>;
 
 /** Returns the devices of all children. */
@@ -56,6 +66,11 @@ function findChildren(hass: HomeAssistant): string[] {
   return [...new Set(devices.filter((device) => device !== undefined))];
 }
 
+/** Returns the current day of the server. */
+function todayOf(view: LiveView): string {
+  return view.days.at(-1)?.day ?? view.now.slice(0, 10);
+}
+
 export class SchlummerCard extends LitElement {
   @state() private config?: CardConfig;
   @state() private view?: ViewEvent;
@@ -64,10 +79,14 @@ export class SchlummerCard extends LitElement {
   @state() private chosenCaregiver?: string | null;
   @state() private openDay: string | null = null;
   @state() private editedId: string | null = null;
+  @state() private editedMeasurement: string | null = null;
+  @state() private curves: GrowthCurves | null = null;
   @state() private now = Date.now();
   @property({ type: Boolean, reflect: true }) dark = false;
 
   @query("schlummer-sleep-dialog") private dialog!: SleepDialog;
+  @query("schlummer-measurement-dialog") private measurementDialog!: MeasurementDialog;
+  @query("schlummer-export-dialog") private exportDialog!: ExportDialog;
 
   private hassObject?: HomeAssistant;
   private t: Translate = createTranslate("en");
@@ -75,6 +94,8 @@ export class SchlummerCard extends LitElement {
   /** How far the clock of this device is behind the one of the server. */
   private clockOffset = 0;
   private busy = false;
+  /** The day the lines of the percentiles were requested for. */
+  private curvesDay: string | null = null;
   private timer?: number;
   private retryTimer?: number;
   private unsubscribe?: () => Promise<void>;
@@ -138,6 +159,7 @@ export class SchlummerCard extends LitElement {
     this.config = config;
     if (isOtherChild) {
       this.view = undefined;
+      this.curves = null;
       this.chosenCaregiver = undefined;
       this.openDay = null;
       this.error = null;
@@ -146,7 +168,7 @@ export class SchlummerCard extends LitElement {
   }
 
   getCardSize(): number {
-    return this.shows("show_history") ? 9 : 4;
+    return 4 + (this.shows("show_history") ? 5 : 0) + (this.shows("show_growth") ? 7 : 0);
   }
 
   getGridOptions() {
@@ -213,6 +235,7 @@ export class SchlummerCard extends LitElement {
    */
   private readonly subscribe = (): void => {
     this.stopSubscription();
+    this.curvesDay = null;
     const deviceId = this.config?.device_id;
     if (!this.isConnected || !this.hassObject || !deviceId) return;
     const subscription = this.subscription;
@@ -242,8 +265,32 @@ export class SchlummerCard extends LitElement {
       this.now = Date.parse(view.now);
       // The choice was for the sleep that has just started
       if (view.current) this.chosenCaregiver = undefined;
+      void this.loadCurves(view);
+    } else {
+      // Afterwards, the settings can be different
+      this.curvesDay = null;
     }
     this.view = view;
+  }
+
+  /** Requests the lines of the percentiles, once a day and after a reload. */
+  private async loadCurves(view: LiveView): Promise<void> {
+    if (!view.percentiles) this.curves = null;
+    const { subscription } = this;
+    const today = todayOf(view);
+    const isNeeded = view.percentiles && view.measurements.length > 0 && this.shows("show_growth");
+    if (!isNeeded || this.curvesDay === today) return;
+    this.curvesDay = today;
+    try {
+      const curves = await this.hassObject?.connection.sendMessagePromise<GrowthCurves>({
+        type: "schlummer/growth_curves",
+        device_id: this.config?.device_id,
+      });
+      if (subscription === this.subscription) this.curves = curves ?? null;
+    } catch {
+      // The next view, a minute later at most, tries it again
+      if (subscription === this.subscription) this.curvesDay = null;
+    }
   }
 
   // --- Actions ----------------------------------------------------------------
@@ -315,6 +362,34 @@ export class SchlummerCard extends LitElement {
     void this.dialog.open(phase, this.now, caregiver);
   }
 
+  private readonly editMeasurement = (measurement: Measurement | null): void => {
+    this.editedMeasurement = measurement?.id ?? null;
+    void this.measurementDialog.open(measurement);
+  };
+
+  /** Downloads the export with a link that is only valid for a few seconds. */
+  private readonly download: Download = async (first, last) => {
+    try {
+      const path = `/api/schlummer/export/${this.config?.device_id}?first=${first}&last=${last}`;
+      const signed = await this.hassObject?.connection.sendMessagePromise<{ path: string }>({
+        type: "auth/sign_path",
+        path,
+        expires: 30,
+      });
+      if (!signed) return false;
+      const link = document.createElement("a");
+      link.href = signed.path;
+      // The server suggests the name of the file
+      link.download = "";
+      document.body.append(link);
+      link.click();
+      link.remove();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   // --- Rendering --------------------------------------------------------------
 
   private shows(section: keyof typeof SECTIONS): boolean {
@@ -358,6 +433,30 @@ export class SchlummerCard extends LitElement {
         }
         ${this.shows("show_today") ? this.renderToday(view) : nothing}
         ${this.shows("show_history") ? this.renderHistory(view, clock) : nothing}
+        ${
+          this.shows("show_growth")
+            ? html`
+                <schlummer-growth
+                  .t=${t}
+                  .clock=${clock}
+                  .view=${view}
+                  .today=${todayOf(view)}
+                  .curves=${this.curves}
+                  .edit=${this.editMeasurement}
+                  .dark=${this.dark}
+                ></schlummer-growth>
+              `
+            : nothing
+        }
+        ${
+          this.shows("show_export")
+            ? html`
+                <button class="quiet" @click=${() => this.exportDialog.open(todayOf(view))}>
+                  <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>${t("export")}
+                </button>
+              `
+            : nothing
+        }
       </ha-card>
       <schlummer-sleep-dialog
         .t=${t}
@@ -368,6 +467,19 @@ export class SchlummerCard extends LitElement {
         .latest=${view.sleeps.find((phase) => phase.id === this.editedId)}
         .dark=${this.dark}
       ></schlummer-sleep-dialog>
+      <schlummer-measurement-dialog
+        .t=${t}
+        .run=${this.run}
+        .birthDate=${view.birth_date}
+        .today=${todayOf(view)}
+        .latest=${view.measurements.find((item) => item.id === this.editedMeasurement)}
+        .dark=${this.dark}
+      ></schlummer-measurement-dialog>
+      <schlummer-export-dialog
+        .t=${t}
+        .download=${this.download}
+        .dark=${this.dark}
+      ></schlummer-export-dialog>
     `;
   }
 
@@ -767,15 +879,6 @@ export class SchlummerCard extends LitElement {
         font-size: 16px;
         font-weight: 500;
       }
-      h3 {
-        font-size: 14px;
-        font-weight: 500;
-      }
-      section {
-        display: grid;
-        gap: 8px;
-        min-width: 0;
-      }
       .state {
         display: flex;
         flex-wrap: wrap;
@@ -813,15 +916,6 @@ export class SchlummerCard extends LitElement {
         padding: 8px 4px;
         font-size: 17px;
       }
-      .row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-      }
-      .row button.quiet {
-        margin-right: -10px;
-      }
       .next {
         display: flex;
         flex-wrap: wrap;
@@ -831,9 +925,6 @@ export class SchlummerCard extends LitElement {
       .next strong {
         font-size: 20px;
         font-weight: 600;
-      }
-      .small {
-        font-size: 12px;
       }
       dl {
         display: grid;

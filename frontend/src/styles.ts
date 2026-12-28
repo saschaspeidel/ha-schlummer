@@ -35,6 +35,27 @@ export const sharedStyles = css`
   ul {
     list-style: none;
   }
+  h3 {
+    font-size: 14px;
+    font-weight: 500;
+  }
+  section {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .row button.quiet {
+    margin-right: -10px;
+  }
+  .small {
+    font-size: 12px;
+  }
   button {
     display: inline-flex;
     align-items: center;

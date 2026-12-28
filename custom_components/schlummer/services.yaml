@@ -109,3 +109,55 @@ start_sound:
 stop_sound:
   fields:
     device_id: *device
+
+create_measurement:
+  fields:
+    device_id: *device
+    day: &day
+      selector:
+        date:
+    weight: &weight
+      selector:
+        number:
+          min: 0.3
+          max: 150
+          step: any
+          mode: box
+          unit_of_measurement: kg
+    height: &height
+      selector:
+        number:
+          min: 20
+          max: 220
+          step: any
+          mode: box
+          unit_of_measurement: cm
+
+update_measurement:
+  fields:
+    device_id: *device
+    measurement_id: &measurement_id
+      required: true
+      selector:
+        text:
+    revision: *revision
+    day: *day
+    weight: *weight
+    height: *height
+
+delete_measurement:
+  fields:
+    device_id: *device
+    measurement_id: *measurement_id
+    revision: *revision
+
+export_csv:
+  fields:
+    device_id: *device
+    first:
+      required: true
+      selector:
+        date:
+    last:
+      selector:
+        date:

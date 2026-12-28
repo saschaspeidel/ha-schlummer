@@ -34,6 +34,8 @@ export class Clock {
   private readonly timeFormat: Intl.DateTimeFormat;
   private readonly dayFormat: Intl.DateTimeFormat;
   private readonly longDayFormat: Intl.DateTimeFormat;
+  private readonly dateFormat: Intl.DateTimeFormat;
+  private readonly language: string;
 
   constructor(hass: Pick<HomeAssistant, "locale" | "config">) {
     const timeZone = hass.config.time_zone;
@@ -60,6 +62,8 @@ export class Clock {
       weekday: "short",
       day: "numeric",
     });
+    this.dateFormat = new Intl.DateTimeFormat(language, { timeZone: "UTC", dateStyle: "medium" });
+    this.language = language;
     this.longDayFormat = new Intl.DateTimeFormat(language, {
       timeZone: "UTC",
       weekday: "long",
@@ -83,6 +87,16 @@ export class Clock {
 
   longDay(day: string): string {
     return this.longDayFormat.format(new Date(`${day}T00:00:00Z`));
+  }
+
+  /** Returns a calendar day with the year. */
+  date(day: string): string {
+    return this.dateFormat.format(new Date(`${day}T00:00:00Z`));
+  }
+
+  /** Returns a number with the decimal separator of the language. */
+  number(value: number, digits: number): string {
+    return value.toLocaleString(this.language, { maximumFractionDigits: digits });
   }
 
   /** Returns local time as "2026-12-28T13:05", the value of a date and time field. */

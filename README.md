@@ -1,11 +1,55 @@
 # Schlummer
 
-Schlummer is a local sleep tracker for children, for Home Assistant 2026.12.2 or later.
+[Deutsch](README.de.md)
 
-> **In development.** Recording sleep, the suggestions, the card,
-> notifications and sounds work. Growth charts are not available yet.
+Schlummer records the sleep of your children in Home Assistant, suggests when the next
+sleep is due and shows everything in one card. All data stays at home.
+
+- One tap for falling asleep, an interruption and getting up, made for one hand at night
+- Several children and several caregivers, live on every device
+- Suggested next sleep and bedtime, based on the age
+- Message before a child gets tired, sound to fall asleep with a timer
+- Weight and height with the percentiles of the WHO, export as CSV
+- A binary sensor **Asleep** for your own automations
 
 The suggested sleep times are rough guidance, not medical advice.
+
+<img src="docs/card.png" alt="The card with the state, large buttons and the last 7 days" width="390">
+
+## Installation
+
+Schlummer needs Home Assistant 2026.12.2 or later.
+
+[![Open the repository in the Marketplace.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=saschaspeidel&repository=ha-schlummer&category=integration)
+
+1. Select the button above. Or open **Settings > Marketplace**, select **Add from link**
+   and enter `https://github.com/saschaspeidel/ha-schlummer`.
+2. Install Schlummer and restart Home Assistant.
+
+Without the Marketplace, copy the folder `custom_components/schlummer` of the
+[latest release](https://github.com/saschaspeidel/ha-schlummer/releases/latest) into the
+folder `custom_components` of your configuration and restart Home Assistant.
+
+## Setup
+
+[![Set up Schlummer.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=schlummer)
+
+1. Open **Settings > Devices & services**, select **Add integration** and search for
+   Schlummer.
+2. Enter the name and the date of birth of your first child. Everything else is optional
+   or has a default that you can change at any time.
+3. Add the [card](#card) to a dashboard.
+
+You can add, edit and remove children on the page of the integration. These settings
+exist per child:
+
+| Step | Settings |
+| --- | --- |
+| Child | Name, date of birth, due date for children born preterm, sex for the percentiles |
+| Sleep | Start and end of the night (19:00 to 07:00), own wake window, no more naps, length of an interruption (5 minutes) |
+| Caregivers | People from Home Assistant with their own label, or just names |
+| Notifications | Recipients, lead time (15 minutes), quiet hours |
+| Sound | Player, sound, automatic start, timer, fading, volumes, dimming a light |
 
 ## Card
 
@@ -18,6 +62,8 @@ per child.
 - The caregiver linked to the signed-in user is preselected. Another tap changes it.
 - Time awake, naps, night sleep and interruptions of today.
 - The last 7 days as a timeline. Select a day to see, edit or delete its entries.
+- Weight and height as a chart with the percentiles of the WHO.
+- Export of a period as CSV, for example for the pediatrician.
 
 All times are in the time zone of Home Assistant. Every section can be hidden in the
 visual editor or in YAML:
@@ -32,6 +78,8 @@ show_sound: true
 show_suggestion: true
 show_today: true
 show_history: true
+show_growth: true
+show_export: true
 ```
 
 ## Entities
@@ -44,13 +92,95 @@ Every child is a device with these entities:
 - Sensors for the state, awake or asleep since, the next suggested sleep, the expected
   bedtime, the time awake and the naps of today, the last night, and who last put the
   child to bed.
+- Sensors for the latest **weight** and **height**, with the day of the measurement as an
+  attribute. If the sex is set, there are also sensors for both percentiles.
 
 ## Actions
 
-`start_sleep`, `add_interruption`, `undo_interruption` and `end_sleep` record what
-happens now. `create_sleep`, `update_sleep` and `delete_sleep` change the records
-afterwards. All of them return the sleep phase if you ask for a response. `start_sound`
-and `stop_sound` control the sound.
+| Action | Purpose |
+| --- | --- |
+| `schlummer.start_sleep`, `add_interruption`, `undo_interruption`, `end_sleep` | Record what happens now |
+| `create_sleep`, `update_sleep`, `delete_sleep` | Add, change and delete sleep phases afterwards |
+| `create_measurement`, `update_measurement`, `delete_measurement` | Manage weight and height |
+| `start_sound`, `stop_sound` | Control the sound |
+| `export_csv` | Returns the CSV text of a period as its response |
+
+The actions for sleep and measurements return the entry if you ask for a response.
+
+## Examples
+
+The entity IDs depend on the name of the child and the language of Home Assistant. With
+the language German, `binary_sensor.kind_a_asleep` is `binary_sensor.kind_a_schlaft`.
+
+### Mute the doorbell while a child is asleep
+
+```yaml
+alias: Mute the doorbell while a child is asleep
+mode: queued
+triggers:
+  - trigger: state
+    entity_id:
+      - binary_sensor.kind_a_asleep
+      - binary_sensor.kind_b_asleep
+    to: ["on", "off"]
+actions:
+  - if:
+      - condition: state
+        entity_id:
+          - binary_sensor.kind_a_asleep
+          - binary_sensor.kind_b_asleep
+        match: any
+        state: "on"
+    then:
+      - action: switch.turn_off
+        target:
+          entity_id: switch.doorbell_chime
+    else:
+      - action: switch.turn_on
+        target:
+          entity_id: switch.doorbell_chime
+```
+
+### Dim the hallway light while a child is asleep
+
+```yaml
+alias: Hallway light with motion
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.hallway_motion
+    to: "on"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.hallway
+    data:
+      brightness_pct: "{{ 10 if is_state('binary_sensor.kind_a_asleep', 'on') else 100 }}"
+```
+
+### Start the vacuum only when nobody is asleep
+
+It waits up to four hours, then it skips the day.
+
+```yaml
+alias: Vacuum when nobody is asleep
+triggers:
+  - trigger: time
+    at: "10:00:00"
+actions:
+  - wait_template: >
+      {{ is_state('binary_sensor.kind_a_asleep', 'off')
+         and is_state('binary_sensor.kind_b_asleep', 'off') }}
+    timeout: "04:00:00"
+    continue_on_timeout: false
+  - action: vacuum.start
+    target:
+      entity_id: vacuum.robot
+```
+
+### Dashboard
+
+[examples/dashboard.yaml](examples/dashboard.yaml) is a complete dashboard for two
+children. Create a new dashboard, open its raw configuration editor and paste the file.
 
 ## Notifications
 
@@ -80,6 +210,51 @@ of the child. No sounds are included.
   is off stays off.
 - Problems with the player never prevent the sleep from being recorded. The card shows
   the reason.
+
+## Weight and height
+
+Record weight in kilograms, height in centimeters or both, once per day. The chart shows
+the percentiles P3, P15, P50, P85 and P97 of the
+[WHO Child Growth Standards](https://www.who.int/tools/child-growth-standards/standards)
+from birth to five years. The percentile of a value tells how many percent of all
+children of the same age and sex are at or below it. Without the sex in the settings of
+the child, there are no percentiles.
+
+- For children born at least three weeks early, the corrected age is used up to 24
+  months, as for the wake windows.
+- The WHO standards are for children measured lying down before the age of two and
+  standing afterwards. That is why the lines for the height drop slightly at that age.
+- A single percentile says little. Ask your pediatrician if you are worried.
+
+The values come from the package [anthro](https://github.com/WorldHealthOrganization/anthro)
+of the World Health Organization, commit `b776d8a`, © World Health Organization, under
+the GPL-3.0. They are bundled unchanged in
+`custom_components/schlummer/data/who_growth.json`, and the tests compare the results
+with the percentile tables the WHO publishes. The WHO does not endorse Schlummer.
+
+## CSV format
+
+The export has one row per sleep phase, followed by one row per measurement of the
+period. A night belongs to the day on which the child gets up. The file is encoded in
+UTF-8 and separated by commas. If a spreadsheet puts everything into one column, use its
+import function and select the comma.
+
+| Column | Content |
+| --- | --- |
+| `record` | `sleep` or `measurement` |
+| `type` | `nap` or `night`, only for sleep |
+| `start` | Start of the sleep like `2026-12-01 19:30:00+01:00`, or day of the measurement like `2026-12-01` |
+| `end` | End of the sleep, empty while it is running |
+| `net_minutes`, `awake_minutes` | Calculated, empty while the sleep is running |
+| `interruption_count` | Number of interruptions |
+| `interruptions` | Start and minutes of every interruption, like `2026-12-01 23:15:00+01:00/5`, separated by `; ` |
+| `location` | `bed`, `stroller`, `car`, `carrier` or `other` |
+| `caregiver`, `note` | Free text. An apostrophe in front of `=`, `+`, `-` or `@` keeps spreadsheets from running it as a formula |
+| `weight_kg`, `height_cm` | Measured values with a decimal point |
+| `weight_percentile`, `height_percentile` | Calculated, empty without the sex or after five years |
+
+The card offers the file as a download with a link that is only valid for the signed-in
+user and expires after 30 seconds. Schlummer never stores an export on the server.
 
 ## How it calculates
 
@@ -112,6 +287,24 @@ They were compared with the ranges of the
 [Craig Canapari, MD](https://drcraigcanapari.com/wake-windows) and
 [Care.com](https://www.care.com/c/wake-windows-by-age/).
 
+## Troubleshooting
+
+| Problem | Solution |
+| --- | --- |
+| The card says "Configuration error" | Reload the page. This happens if the page was opened while Home Assistant was still starting. In the companion app, close the app completely or clear the frontend cache in its debugging settings. |
+| The card says that it is outdated | Select **Reload**. The browser still has the card of the previous version. |
+| The card says that Schlummer is not running | Check **Settings > Devices & services > Schlummer**. An error there tells the reason. If the child was removed, select another one in the settings of the card. |
+| No caregiver is preselected | Link the person to the user in **Settings > People**, and select this person for a caregiver of the child. |
+| No next sleep is shown | There is none while the child is asleep and before the first recorded sleep. |
+| No percentiles are shown | Set the sex in the settings of the child. The WHO tables end at five years. |
+| No message arrives | Check the recipients and the quiet hours. There is no message if the child sleeps or the suggestion has already passed. |
+| The sound does not start | The card shows the reason. The player must be reachable and let Home Assistant set its volume. |
+| "The records were written by a newer version" | An older version of Schlummer was installed afterwards. Install the newer one again, nothing is lost. |
+
+To report a problem, open an [issue](https://github.com/saschaspeidel/ha-schlummer/issues)
+and attach the diagnostics from the menu of the integration. They contain the times of
+the last 20 sleep phases, but no names, dates of birth, notes or measured values.
+
 ## Data
 
 - All data stays in Home Assistant. There is no cloud and no telemetry.
@@ -140,6 +333,9 @@ cd frontend
 npm ci
 npm run check && npm test && npm run build
 ```
+
+To update the WHO values, clone the package anthro and run
+`python scripts/build_growth_data.py PATH_TO_ANTHRO`.
 
 The only bundled library is [Lit](https://lit.dev) (BSD-3-Clause). Home Assistant's own
 frontend is based on it, and it updates only the changed parts of the card.

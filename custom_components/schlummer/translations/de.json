@@ -228,6 +228,27 @@
     },
     "sound_failed": {
       "message": "Der Media Player hat das Geräusch nicht gestartet."
+    },
+    "before_birth": {
+      "message": "Der Tag liegt vor der Geburt des Kindes."
+    },
+    "measurement_empty": {
+      "message": "Gib ein Gewicht, eine Größe oder beides ein."
+    },
+    "weight_implausible": {
+      "message": "Das Gewicht muss zwischen 0,3 und 150 kg liegen."
+    },
+    "height_implausible": {
+      "message": "Die Größe muss zwischen 20 und 220 cm liegen."
+    },
+    "measurement_exists": {
+      "message": "Für diesen Tag gibt es schon einen Messwert. Bearbeite stattdessen diesen."
+    },
+    "unknown_measurement": {
+      "message": "Diesen Messwert gibt es nicht mehr."
+    },
+    "invalid_period": {
+      "message": "Der letzte Tag muss nach dem ersten Tag liegen."
     }
   },
   "entity": {
@@ -304,6 +325,38 @@
       },
       "last_caregiver": {
         "name": "Zuletzt ins Bett gebracht von"
+      },
+      "weight": {
+        "name": "Gewicht",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Gemessen am"
+          }
+        }
+      },
+      "height": {
+        "name": "Größe",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Gemessen am"
+          }
+        }
+      },
+      "weight_percentile": {
+        "name": "Gewicht Perzentil",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Gemessen am"
+          }
+        }
+      },
+      "height_percentile": {
+        "name": "Größe Perzentil",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Gemessen am"
+          }
+        }
       }
     }
   },
@@ -483,6 +536,94 @@
         "device_id": {
           "name": "Kind",
           "description": "Das Kind als Gerät."
+        }
+      }
+    },
+    "create_measurement": {
+      "name": "Messwert erfassen",
+      "description": "Erfasst Gewicht, Größe oder beides für einen Tag.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "day": {
+          "name": "Tag",
+          "description": "Tag der Messung. Ohne Angabe heute."
+        },
+        "weight": {
+          "name": "Gewicht",
+          "description": "Gewicht in Kilogramm."
+        },
+        "height": {
+          "name": "Größe",
+          "description": "Größe in Zentimetern."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Messwert ändern",
+      "description": "Ändert einen erfassten Messwert. Nicht angegebene Felder bleiben unverändert.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "measurement_id": {
+          "name": "Messwert-ID",
+          "description": "ID des Messwerts aus der Antwort einer anderen Aktion."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde."
+        },
+        "day": {
+          "name": "Tag",
+          "description": "Tag der Messung."
+        },
+        "weight": {
+          "name": "Gewicht",
+          "description": "Gewicht in Kilogramm."
+        },
+        "height": {
+          "name": "Größe",
+          "description": "Größe in Zentimetern."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Messwert löschen",
+      "description": "Löscht einen erfassten Messwert endgültig.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "measurement_id": {
+          "name": "Messwert-ID",
+          "description": "ID des Messwerts aus der Antwort einer anderen Aktion."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde."
+        }
+      }
+    },
+    "export_csv": {
+      "name": "Als CSV exportieren",
+      "description": "Gibt die Schlafphasen und Messwerte eines Zeitraums als CSV-Text zurück. Es wird keine Datei angelegt.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "first": {
+          "name": "Erster Tag",
+          "description": "Beginn des Zeitraums."
+        },
+        "last": {
+          "name": "Letzter Tag",
+          "description": "Ende des Zeitraums. Ohne Angabe heute."
         }
       }
     }

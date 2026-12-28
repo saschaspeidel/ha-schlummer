@@ -18,6 +18,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .growth import GrowthReference, GrowthValue, MeasurementKind, growth_age
 from .logic import (
     DaySummary,
     NightSummary,
@@ -29,7 +30,14 @@ from .logic import (
     summarize_days,
     validate,
 )
-from .models import ChildRecords, Interruption, SleepLocation, SleepPhase, SleepType
+from .models import (
+    ChildRecords,
+    Interruption,
+    Measurement,
+    SleepLocation,
+    SleepPhase,
+    SleepType,
+)
 from .settings import Caregiver, ChildSettings
 from .sounds import SoundPlayer
 from .storage import ChildStore
@@ -40,6 +48,12 @@ DOUBLE_TAP: Final = timedelta(seconds=5)
 
 # The time awake grows without any change to the records
 REFRESH_INTERVAL: Final = timedelta(minutes=1)
+
+
+# Kilograms and centimeters. Wide enough for every child, but narrow enough to
+# notice grams or meters.
+PLAUSIBLE_WEIGHT: Final = (0.3, 150)
+PLAUSIBLE_HEIGHT: Final = (20, 220)
 
 
 class Unset(Enum):
@@ -63,6 +77,14 @@ class PhaseChanges(TypedDict, total=False):
     caregiver: str | None
 
 
+class MeasurementChanges(TypedDict, total=False):
+    """Values of a measurement that a user can set. A missing key is unchanged."""
+
+    day: date
+    weight: float | None
+    height: float | None
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
 class Overview:
     """Current results of the sleep logic."""
@@ -74,6 +96,8 @@ class Overview:
     last_night: NightSummary | None
     last_caregiver: str | None
     suggestion: Suggestion | None
+    # The latest value of each kind
+    growth: dict[MeasurementKind, GrowthValue]
 
 
 class ChildManager:
@@ -85,12 +109,14 @@ class ChildManager:
         child_id: str,
         name: str,
         settings: ChildSettings,
+        growth_reference: GrowthReference,
     ) -> None:
         """Initialize the manager. Nothing is read before async_start."""
         self.hass = hass
         self.child_id = child_id
         self.name = name
         self.settings = settings
+        self.growth_reference = growth_reference
         self._store = ChildStore(hass, child_id)
         self._listeners: set[CALLBACK_TYPE] = set()
         self.overview = self._create_overview()
@@ -309,13 +335,25 @@ class ChildManager:
         The store runs changes one after another. Each one sees the result of the
         one before, so its checks cannot be outdated.
         """
-        result: list[SleepPhase] = []
+
+        def apply(records: ChildRecords) -> tuple[ChildRecords, SleepPhase]:
+            sleeps = list(records.sleeps)
+            result = change(sleeps)
+            sleeps.sort(key=lambda phase: phase.start)
+            return replace(records, sleeps=tuple(sleeps)), result
+
+        return await self._async_apply(apply)
+
+    async def _async_apply[ResultT](
+        self, change: Callable[[ChildRecords], tuple[ChildRecords, ResultT]]
+    ) -> ResultT:
+        """Apply a change, save it and notify."""
+        results: list[ResultT] = []
 
         def apply(records: ChildRecords) -> ChildRecords:
-            sleeps = list(records.sleeps)
-            result.append(change(sleeps))
-            sleeps.sort(key=lambda phase: phase.start)
-            return replace(records, sleeps=tuple(sleeps))
+            records, result = change(records)
+            results.append(result)
+            return records
 
         try:
             await self._store.async_update(apply)
@@ -324,7 +362,7 @@ class ChildManager:
                 translation_domain=DOMAIN, translation_key=err.key
             ) from err
         self._async_refresh()
-        return result[0]
+        return results[0]
 
     def _edit(
         self,
@@ -371,6 +409,125 @@ class ChildManager:
         """Add a phase if it is possible next to the others."""
         validate(phase, sleeps, dt_util.utcnow())
         sleeps.append(phase)
+
+    # --- Measurements -----------------------------------------------------------
+
+    async def async_create_measurement(
+        self, user_id: str | None, **values: Unpack[MeasurementChanges]
+    ) -> Measurement:
+        """Add a measurement, by default for today."""
+
+        def change(items: list[Measurement]) -> Measurement:
+            measurement = Measurement(
+                measurement_id=uuid.uuid4().hex,
+                day=values.get("day", dt_util.now().date()),
+                weight=values.get("weight"),
+                height=values.get("height"),
+                created_by=user_id,
+                changed_by=user_id,
+                changed_at=dt_util.utcnow(),
+            )
+            self._put_measurement(items, measurement)
+            return measurement
+
+        return await self._async_change_measurements(change)
+
+    async def async_update_measurement(
+        self,
+        user_id: str | None,
+        measurement_id: str,
+        revision: int | None = None,
+        **values: Unpack[MeasurementChanges],
+    ) -> Measurement:
+        """Change a measurement. The revision works as for a sleep phase."""
+
+        def change(items: list[Measurement]) -> Measurement:
+            measurement = _find_measurement(items, measurement_id, revision)
+            changed = replace(measurement, **values)
+            if changed == measurement:
+                return measurement
+            changed = replace(
+                changed,
+                changed_by=user_id,
+                changed_at=dt_util.utcnow(),
+                revision=measurement.revision + 1,
+            )
+            items.remove(measurement)
+            self._put_measurement(items, changed)
+            return changed
+
+        return await self._async_change_measurements(change)
+
+    async def async_delete_measurement(
+        self, measurement_id: str, revision: int | None = None
+    ) -> Measurement:
+        """Delete a measurement."""
+
+        def change(items: list[Measurement]) -> Measurement:
+            measurement = _find_measurement(items, measurement_id, revision)
+            items.remove(measurement)
+            return measurement
+
+        return await self._async_change_measurements(change)
+
+    async def _async_change_measurements(
+        self, change: Callable[[list[Measurement]], Measurement]
+    ) -> Measurement:
+        """Run a change on a copy of the measurements."""
+
+        def apply(records: ChildRecords) -> tuple[ChildRecords, Measurement]:
+            items = list(records.measurements)
+            result = change(items)
+            items.sort(key=lambda item: item.day)
+            return replace(records, measurements=tuple(items)), result
+
+        return await self._async_apply(apply)
+
+    def _put_measurement(
+        self, items: list[Measurement], measurement: Measurement
+    ) -> None:
+        """Add a measurement if it is plausible."""
+        if measurement.day > dt_util.now().date():
+            raise SleepError("time_in_future")
+        if measurement.day < self.settings.birth_date:
+            raise SleepError("before_birth")
+        if measurement.weight is None and measurement.height is None:
+            raise SleepError("measurement_empty")
+        for value, (minimum, maximum), key in (
+            (measurement.weight, PLAUSIBLE_WEIGHT, "weight_implausible"),
+            (measurement.height, PLAUSIBLE_HEIGHT, "height_implausible"),
+        ):
+            if value is not None and not minimum <= value <= maximum:
+                raise SleepError(key)
+        if any(item.day == measurement.day for item in items):
+            raise SleepError("measurement_exists")
+        items.append(measurement)
+
+    def percentile(
+        self, kind: MeasurementKind, day: date, value: float
+    ) -> float | None:
+        """Return the percentile of a value, if the sex is known."""
+        if self.settings.sex is None:
+            return None
+        return self.growth_reference.percentile(
+            kind, self.settings.sex, growth_age(self.settings, day), value
+        )
+
+    def _latest_growth(self) -> dict[MeasurementKind, GrowthValue]:
+        """Return the latest value of each kind. They can be of different days."""
+        latest: dict[MeasurementKind, GrowthValue] = {}
+        for item in self.records.measurements:
+            for kind, value in (
+                (MeasurementKind.WEIGHT, item.weight),
+                (MeasurementKind.HEIGHT, item.height),
+            ):
+                if value is not None:
+                    latest[kind] = GrowthValue(
+                        value=value,
+                        day=item.day,
+                        percentile=self.percentile(kind, item.day, value),
+                    )
+        return latest
 
     # --- Caregivers -----------------------------------------------------------
 
@@ -450,6 +607,7 @@ class ChildManager:
                 None,
             ),
             suggestion=suggest(sleeps, self.settings, tz, now),
+            growth=self._latest_growth(),
         )
 
 
@@ -468,3 +626,15 @@ def _find(
                 raise SleepError("conflict")
             return phase
     raise SleepError("unknown_phase")
+
+
+def _find_measurement(
+    items: Iterable[Measurement], measurement_id: str, revision: int | None
+) -> Measurement:
+    """Return a measurement, provided the user has seen its latest version."""
+    for item in items:
+        if item.measurement_id == measurement_id:
+            if revision is not None and revision != item.revision:
+                raise SleepError("conflict")
+            return item
+    raise SleepError("unknown_measurement")
