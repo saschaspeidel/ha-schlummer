@@ -1,0 +1,50 @@
+# Example dashboard for two children.
+#
+# Replace both device IDs. The visual editor of the card fills them in as well: open the
+# card, select the child and save. The entity IDs are those of an English Home Assistant.
+#
+# Author: Sascha Speidel
+# Created: 2026-12-28
+
+views:
+  - title: Sleep
+    path: sleep
+    icon: mdi:sleep
+    type: sections
+    max_columns: 2
+    badges:
+      - type: entity
+        entity: binary_sensor.kind_a_asleep
+        show_name: true
+      - type: entity
+        entity: binary_sensor.kind_b_asleep
+        show_name: true
+    sections:
+      - type: grid
+        cards:
+          - type: custom:schlummer-card
+            device_id: DEVICE_ID_OF_CHILD_A
+      - type: grid
+        cards:
+          - type: custom:schlummer-card
+            device_id: DEVICE_ID_OF_CHILD_B
+            # Sections can be hidden, for example if no sound is needed
+            show_sound: false
+  - title: Trends
+    path: trends
+    icon: mdi:chart-line
+    type: sections
+    max_columns: 2
+    sections:
+      - type: grid
+        cards:
+          - type: statistics-graph
+            title: Sleep of the last nights
+            entities:
+              - sensor.kind_a_sleep_last_night
+              - sensor.kind_b_sleep_last_night
+            stat_types:
+              - max
+            period: day
+            days_to_show: 30
+            chart_type: bar
