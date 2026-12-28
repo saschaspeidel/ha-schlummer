@@ -112,6 +112,20 @@ SENSORS: Final = (
             overview.suggestion.bedtime if overview.suggestion else None
         ),
     ),
+    SchlummerSensorDescription(
+        key="wake_up",
+        translation_key="wake_up",
+        device_class=SensorDeviceClass.TIMESTAMP,
+        value=lambda overview: overview.wake_up.expected if overview.wake_up else None,
+        attributes=lambda overview: (
+            {
+                "earliest": overview.wake_up.earliest,
+                "latest": overview.wake_up.latest,
+            }
+            if overview.wake_up
+            else None
+        ),
+    ),
     _duration_sensor(
         "today_awake",
         lambda overview: _minutes(overview.today.awake),

@@ -7,6 +7,7 @@ Schlafzeitpunkt und zeigt alles in einer Karte. Alle Daten bleiben bei dir zu Ha
 
 - Ein Tippen für Einschlafen, Unterbrechung und Aufstehen, nachts mit einer Hand bedienbar
 - Mehrere Kinder und mehrere Bezugspersonen, live auf allen Geräten
+- Voraussichtliche Aufwachzeit, für Nickerchen und für die Nacht
 - Empfehlung für den nächsten Schlaf und die Bettzeit, gelernt aus den letzten 14 Tagen,
   anfangs abhängig vom Alter
 - Nachricht, bevor ein Kind müde wird, und Einschlafgeräusch mit Timer
@@ -93,7 +94,8 @@ Jedes Kind ist ein Gerät mit diesen Entitäten:
   an und geht aus, wenn das Kind aufsteht.
 - Schaltflächen für **Eingeschlafen**, **Unterbrechung** und **Aufgestanden**.
 - Sensoren für den Zustand, wach oder schläft seit, den nächsten empfohlenen Schlaf, den
-  voraussichtlichen Nachtschlaf, Wachzeit und Nickerchen von heute, die letzte Nacht und
+  voraussichtlichen Nachtschlaf, das voraussichtliche Aufwachen, solange das Kind schläft,
+  Wachzeit und Nickerchen von heute, die letzte Nacht und
   wer das Kind zuletzt ins Bett gebracht hat.
 - Sensoren für das letzte **Gewicht** und die letzte **Größe**, mit dem Tag der Messung als
   Attribut. Ist das Geschlecht angegeben, gibt es auch Sensoren für beide Perzentilen.
@@ -306,6 +308,12 @@ measurement,2026-12-02,,,,11.4
   Monate das korrigierte Alter.
 - Stellst du ein eigenes Wachfenster ein, gilt es immer, vor Nickerchen und vor der Nacht,
   und es wird nichts gelernt. Die Karte zeigt, worauf die Empfehlung beruht.
+- Auch das voraussichtliche Aufwachen lernt Schlummer aus den letzten 14 Tagen. Ein
+  Nickerchen vergleicht es mit dem gleichen Nickerchen der anderen Tage, bei weniger als
+  fünf mit allen. Für die Nacht zählt die übliche Uhrzeit am Morgen genauso viel wie die
+  Dauer. Schläft das Kind länger als sonst, zählen nur Tage mit noch längerem Schlaf,
+  sofern es mindestens drei gibt. Bei weniger als fünf Nickerchen oder Nächten gibt es keine
+  Prognose.
 - Der voraussichtliche Nachtschlaf rechnet mit Nickerchen, die so lang sind wie die der
   letzten sieben Tage, oder mit einer Stunde, wenn weniger als drei erfasst sind. Steht noch
   ein Nickerchen an und ist noch nichts gelernt, liegt er höchstens eine Stunde nach Beginn

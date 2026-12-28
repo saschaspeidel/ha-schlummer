@@ -7,6 +7,7 @@ sleep is due and shows everything in one card. All data stays at home.
 
 - One tap for falling asleep, an interruption and getting up, made for one hand at night
 - Several children and several caregivers, live on every device
+- Expected time to wake up, for naps and for the night
 - Suggested next sleep and bedtime, learned from the last 14 days, or based on the age at first
 - Message before a child gets tired, sound to fall asleep with a timer
 - Weight and height with the percentiles of the WHO, export as CSV
@@ -90,7 +91,7 @@ Every child is a device with these entities:
   interruption and turns off when the child gets up.
 - Buttons for **Fell asleep**, **Interruption** and **Got up**.
 - Sensors for the state, awake or asleep since, the next suggested sleep, the expected
-  bedtime, the time awake and the naps of today, the last night, and who last put the
+  bedtime, the expected wake-up while the child is asleep, the time awake and the naps of today, the last night, and who last put the
   child to bed.
 - Sensors for the latest **weight** and **height**, with the day of the measurement as an
   attribute. If the sex is set, there are also sensors for both percentiles.
@@ -296,6 +297,11 @@ measurement,2026-12-02,,,,11.4
   For children born at least three weeks early, the corrected age is used up to 24 months.
 - If you set your own wake window, it always applies, before naps and before the night, and
   nothing is learned. The card shows what the suggestion is based on.
+- The expected wake-up is also learned from the last 14 days. A nap is compared with the
+  same nap of the other days, or with all naps if there are fewer than five. For the night,
+  the usual time in the morning counts as much as the length. If the child sleeps longer
+  than usual, only days with even longer sleep count, if there are at least three. With
+  fewer than five naps or nights, there is no forecast.
 - The expected bedtime assumes naps as long as those of the last seven days, or one hour
   if fewer than three naps were recorded. If another nap is ahead and
   nothing has been learned yet, it is at most one hour after the start of the night.

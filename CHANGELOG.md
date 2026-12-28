@@ -4,6 +4,20 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-29
+
+### Added
+
+- Expected time to wake up while the child is asleep, in the card and as a sensor
+
+### Changed
+
+- The length of the last interruption can be set from 1 to 10 minutes with one tap
+
+### Fixed
+
+- Fields for date and time were too wide on iPhones and overlapped with others
+
 ## [1.2.0] - 2026-12-28
 
 ### Changed
@@ -55,6 +69,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.3.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.3.0
 [1.2.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.2.0
 [1.1.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.1.1
 [1.1.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.1.0

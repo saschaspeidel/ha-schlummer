@@ -156,6 +156,13 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
         }
         if suggestion
         else None,
+        "wake_up": {
+            "earliest": _time(overview.wake_up.earliest),
+            "expected": _time(overview.wake_up.expected),
+            "latest": _time(overview.wake_up.latest),
+        }
+        if overview.wake_up
+        else None,
         "sound": _sound(manager.sound),
         "interruption_minutes": settings.interruption.total_seconds() / 60,
         "caregivers": [

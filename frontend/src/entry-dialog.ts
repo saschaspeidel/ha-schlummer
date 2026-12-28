@@ -256,6 +256,18 @@ export const dialogStyles = css`
     font: inherit;
     font-size: 16px;
   }
+  /* iOS adds the padding to the width of these fields and makes them higher, unless its
+     own look is turned off. The value would also be centered. */
+  input:is([type="date"], [type="time"], [type="datetime-local"]) {
+    -webkit-appearance: none;
+    appearance: none;
+    max-width: 100%;
+    text-align: left;
+  }
+  input::-webkit-date-and-time-value {
+    min-height: 1.4em;
+    text-align: left;
+  }
   :host([dark]) :is(input, select, textarea) {
     color-scheme: dark;
   }

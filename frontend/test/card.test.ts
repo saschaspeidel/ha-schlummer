@@ -90,6 +90,23 @@ describe("state", () => {
     expect(text()).toContain("seit 10 min fällig");
   });
 
+  it("shows when the child probably wakes up", async () => {
+    await show({}, "de");
+    const current = running();
+    const wakeUp = {
+      earliest: "2026-12-02T12:15:00+00:00",
+      expected: "2026-12-02T12:30:00+00:00",
+      latest: "2026-12-02T12:50:00+00:00",
+    };
+    mock.send(makeView({ current, since: current.start, sleeps: [current], wake_up: wakeUp }));
+    await settle();
+    expect(text()).toContain("Aufwachen in 30 min gegen 13:30");
+    expect(text()).toContain("Möglich von 13:15 bis 13:50");
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    await settle();
+    expect(text()).toContain("Aufwachen Jederzeit gegen 13:30");
+  });
+
   it("hides sections", async () => {
     await show({ show_history: false, show_today: false, show_caregiver: false });
     mock.send(makeView());
@@ -152,7 +169,7 @@ describe("recording", () => {
       ],
     });
     expect(text()).toContain("53 min net · 2 interruptions");
-    button("15 minutes").click();
+    button("8 minutes").click();
     await settle();
     expect(mock.callService.mock.calls[0]?.slice(1, 3)).toEqual([
       "update_sleep",
@@ -162,7 +179,7 @@ describe("recording", () => {
         revision: 4,
         interruptions: [
           { id: "i1", at: "2026-12-02T11:20:00+00:00", duration: 1.5 },
-          { id: "i2", at: "2026-12-02T11:40:00+00:00", duration: 15 },
+          { id: "i2", at: "2026-12-02T11:40:00+00:00", duration: 8 },
         ],
       },
     ]);

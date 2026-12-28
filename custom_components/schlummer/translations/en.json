@@ -328,6 +328,17 @@
       "bedtime": {
         "name": "Expected bedtime"
       },
+      "wake_up": {
+        "name": "Expected wake-up",
+        "state_attributes": {
+          "earliest": {
+            "name": "Earliest"
+          },
+          "latest": {
+            "name": "Latest"
+          }
+        }
+      },
       "today_awake": {
         "name": "Time awake today"
       },

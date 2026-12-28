@@ -33,6 +33,7 @@ import type {
   SleepPhase,
   Sound,
   Suggestion,
+  WakeForecast,
   ViewEvent,
 } from "./types";
 
@@ -47,7 +48,7 @@ const TICK = 10_000;
 /** Time until the next attempt if Schlummer does not answer, in milliseconds. */
 const RETRY = 5_000;
 /** Durations of an interruption that need a single tap, in minutes. */
-const QUICK_MINUTES = [5, 10, 15, 30, 45];
+const QUICK_MINUTES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 /** Durations of the sound that need a single tap, in minutes. */
 const SOUND_MINUTES = [15, 30, 60, 90];
 
@@ -449,6 +450,11 @@ export class SchlummerCard extends LitElement {
             ? this.renderSuggestion(view.suggestion, clock)
             : nothing
         }
+        ${
+          this.shows("show_suggestion") && view.wake_up
+            ? this.renderWakeUp(view.wake_up, clock)
+            : nothing
+        }
         ${this.shows("show_today") ? this.renderToday(view) : nothing}
         ${this.shows("show_history") ? this.renderHistory(view, clock) : nothing}
         ${
@@ -602,7 +608,8 @@ export class SchlummerCard extends LitElement {
             <ha-icon icon="mdi:undo" aria-hidden="true"></ha-icon>${t("undo")}
           </button>
         </div>
-        <div class="chips">
+        <p class="secondary" aria-hidden="true">${t("duration")}</p>
+        <div class="chips minutes">
           ${choices.map(
             (choice) => html`
               <button
@@ -612,7 +619,7 @@ export class SchlummerCard extends LitElement {
                   if (choice !== minutes) this.setDuration(phase, id, choice);
                 }}
               >
-                ${t("minutes", { count: Math.round(choice * 10) / 10 })}
+                ${(Math.round(choice * 10) / 10).toLocaleString(this.hass?.locale.language)}
               </button>
             `,
           )}
@@ -727,6 +734,26 @@ export class SchlummerCard extends LitElement {
           }
         </p>
         <p class="secondary small">${t(`basis_${suggestion.basis}`)}</p>
+      </section>
+    `;
+  }
+
+  private renderWakeUp(wakeUp: WakeForecast, clock: Clock) {
+    const { t } = this;
+    const remaining = (Date.parse(wakeUp.expected) - this.now) / 1000;
+    return html`
+      <section aria-labelledby="wake">
+        <h3 id="wake">${t("wakeUp")}</h3>
+        <p class="next">
+          <strong>
+            ${remaining >= MINUTE ? t("in", { duration: formatDuration(remaining) }) : t("anyTime")}
+          </strong>
+          <span class="secondary">${t("around", { time: clock.time(wakeUp.expected) })}</span>
+        </p>
+        <p class="secondary">
+          ${t("between", { from: clock.time(wakeUp.earliest), to: clock.time(wakeUp.latest) })}
+        </p>
+        <p class="secondary small">${t("basis_habits")}</p>
       </section>
     `;
   }
@@ -937,6 +964,14 @@ export class SchlummerCard extends LitElement {
       }
       .big ha-icon {
         --mdc-icon-size: 28px;
+      }
+      /* Two rows for 1 to 10 */
+      .minutes {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+      }
+      .minutes button {
+        padding: 8px 0;
       }
       .pair {
         display: grid;
