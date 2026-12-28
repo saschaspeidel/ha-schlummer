@@ -1,0 +1,52 @@
+"""Constants for the Schlummer integration."""
+
+# Author: Sascha Speidel
+# Created: 2026-12-28
+# SPDX-License-Identifier: GPL-3.0-only
+
+from datetime import timedelta
+import logging
+from typing import Final
+
+DOMAIN: Final = "schlummer"
+LOGGER: Final = logging.getLogger(__package__)
+
+# Every child is a config subentry of this type and owns exactly one device.
+SUBENTRY_TYPE_CHILD: Final = "child"
+
+# Keys of the data of a child subentry. The name is the title of the subentry.
+CONF_BIRTH_DATE: Final = "birth_date"
+CONF_CAREGIVERS: Final = "caregivers"
+CONF_DUE_DATE: Final = "due_date"
+CONF_INTERRUPTION_MINUTES: Final = "interruption_minutes"
+CONF_NIGHT_END: Final = "night_end"
+CONF_NIGHT_START: Final = "night_start"
+CONF_NO_NAPS: Final = "no_naps"
+CONF_SEX: Final = "sex"
+CONF_WAKE_WINDOW_MAX: Final = "wake_window_max"
+CONF_WAKE_WINDOW_MIN: Final = "wake_window_min"
+
+# Keys of one caregiver. The person ID is missing for a caregiver without a
+# Home Assistant person.
+CONF_CAREGIVER_ID: Final = "id"
+CONF_CAREGIVER_LABEL: Final = "label"
+CONF_CAREGIVER_PERSON_ID: Final = "person_id"
+
+# Key of the person entity in the form. It is stored as a person ID, because an
+# entity ID can be renamed at any time.
+CONF_CAREGIVER_PERSON: Final = "person"
+
+SEX_FEMALE: Final = "female"
+SEX_MALE: Final = "male"
+
+DEFAULT_INTERRUPTION_MINUTES: Final = 5
+DEFAULT_NIGHT_END: Final = "07:00:00"
+DEFAULT_NIGHT_START: Final = "19:00:00"
+
+# Plausible distance between due date and birth. A child born after 21 weeks of
+# pregnancy arrives about 19 weeks early, one born after 44 weeks 4 weeks late.
+MAX_BORN_EARLY: Final = timedelta(weeks=19)
+MAX_BORN_LATE: Final = timedelta(weeks=4)
+
+# Prefix of the repair issue that asks what to do with the data of a removed child
+ISSUE_REMOVED_CHILD: Final = "removed_child"

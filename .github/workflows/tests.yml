@@ -1,0 +1,33 @@
+# Author: Sascha Speidel
+# Created: 2026-12-28
+# SPDX-License-Identifier: GPL-3.0-only
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests, linting and types
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+          activate-environment: true
+      - name: Install requirements
+        run: uv pip install -r requirements_test.txt
+      - name: Check formatting
+        run: ruff format --check .
+      - name: Lint
+        run: ruff check .
+      - name: Check types
+        run: mypy
+      - name: Run tests
+        run: pytest --cov --cov-report=term-missing --cov-fail-under=95

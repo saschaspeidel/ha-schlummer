@@ -1,0 +1,128 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Schlummer is already set up. Add further children there."
+    },
+    "step": {
+      "user": {
+        "title": "Schlummer",
+        "description": "Schlummer records the sleep of your children and suggests the next time to sleep. All data stays in your Home Assistant. The suggestions are rough guidance, not medical advice.\n\nYou add your first child in the next step."
+      }
+    }
+  },
+  "config_subentries": {
+    "child": {
+      "entry_type": "Child",
+      "initiate_flow": {
+        "user": "Add child",
+        "reconfigure": "Edit child"
+      },
+      "abort": {
+        "reconfigure_successful": "The changes were saved."
+      },
+      "error": {
+        "name_empty": "Enter a name.",
+        "name_exists": "There is already a child with this name.",
+        "birth_date_in_future": "The date of birth is in the future.",
+        "due_date_implausible": "The due date does not match the date of birth. It can be up to 19 weeks after or 4 weeks before the birth.",
+        "night_empty": "The night must not start and end at the same time.",
+        "wake_window_incomplete": "Enter both the shortest and the longest wake window, or leave both empty.",
+        "wake_window_reversed": "The longest wake window must not be shorter than the shortest one.",
+        "caregiver_label_empty": "Every caregiver needs a name.",
+        "caregiver_label_exists": "Two caregivers have the same name.",
+        "person_unknown": "This person does not exist or cannot be used because it has no unique ID.",
+        "person_exists": "The same person is selected twice."
+      },
+      "step": {
+        "profile": {
+          "title": "Child",
+          "description": "Who is this about?",
+          "data": {
+            "name": "Name",
+            "birth_date": "Date of birth",
+            "due_date": "Due date",
+            "sex": "Sex"
+          },
+          "data_description": {
+            "due_date": "Optional. For children born early, Schlummer then uses the corrected age.",
+            "sex": "Optional. Only used for the WHO growth percentiles. Without it, no percentiles are shown."
+          }
+        },
+        "sleep": {
+          "title": "Sleep",
+          "description": "Leave both wake window fields empty to use the guide values for the child's age.",
+          "data": {
+            "night_start": "Night starts at",
+            "night_end": "Night ends at",
+            "wake_window_min": "Shortest wake window",
+            "wake_window_max": "Longest wake window",
+            "no_naps": "No longer takes naps",
+            "interruption_minutes": "Default length of an interruption"
+          },
+          "data_description": {
+            "wake_window_min": "Optional. Time awake after which the child can sleep again at the earliest.",
+            "wake_window_max": "Optional. Time awake after which the child should sleep again at the latest.",
+            "no_naps": "Schlummer then only suggests a time for the night.",
+            "interruption_minutes": "Used when you count an interruption with a single tap. You can change it afterwards."
+          }
+        },
+        "caregivers": {
+          "title": "Caregivers",
+          "description": "Who puts the child to bed? You can link a person from Home Assistant, who is then preselected when logged in. Without a link, the name is enough.",
+          "data": {
+            "caregivers": "Caregivers"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "removed_child": {
+      "title": "{name} was removed, the records are still there",
+      "fix_flow": {
+        "abort": {
+          "not_available": "The records are no longer available, or Schlummer is not running right now."
+        },
+        "step": {
+          "init": {
+            "title": "{name} was removed, the records are still there",
+            "description": "{name} was removed from Schlummer. The recorded data is kept until you decide what to do with it.",
+            "menu_options": {
+              "restore": "Restore child and records",
+              "delete": "Delete records permanently"
+            }
+          },
+          "delete": {
+            "title": "Delete all records of {name}?",
+            "description": "All records of {name} will be deleted permanently. This cannot be undone."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "female": "Female",
+        "male": "Male"
+      }
+    },
+    "caregivers": {
+      "fields": {
+        "label": {
+          "name": "Name",
+          "description": "As shown in the card, for example Mum or Grandma."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Optional. Person in Home Assistant."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "records_too_new": {
+      "message": "The records were written by a newer version of Schlummer. Install that version again to use them."
+    }
+  }
+}

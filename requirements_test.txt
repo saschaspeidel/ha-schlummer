@@ -1,0 +1,10 @@
+# Author: Sascha Speidel
+# Created: 2026-12-28
+# SPDX-License-Identifier: GPL-3.0-only
+# Raise pytest-homeassistant together with the tested Home Assistant version
+mypy==2.5.0
+pytest-cov==7.1.0
+# Home Assistant installs the newest habluetooth, the fixtures need the pinned one.
+# The extra brings it, Schlummer itself does not use Bluetooth.
+pytest-homeassistant[bluetooth]==2026.12.3
+ruff==0.17.8

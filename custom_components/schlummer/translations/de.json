@@ -1,0 +1,128 @@
+{
+  "config": {
+    "abort": {
+      "single_instance_allowed": "Schlummer ist bereits eingerichtet. Weitere Kinder fügst du dort hinzu."
+    },
+    "step": {
+      "user": {
+        "title": "Schlummer",
+        "description": "Schlummer erfasst den Schlaf deiner Kinder und empfiehlt den nächsten Schlafzeitpunkt. Alle Daten bleiben in deinem Home Assistant. Die Empfehlungen sind grobe Orientierungswerte und kein medizinischer Rat.\n\nIm nächsten Schritt legst du dein erstes Kind an."
+      }
+    }
+  },
+  "config_subentries": {
+    "child": {
+      "entry_type": "Kind",
+      "initiate_flow": {
+        "user": "Kind hinzufügen",
+        "reconfigure": "Kind bearbeiten"
+      },
+      "abort": {
+        "reconfigure_successful": "Die Änderungen wurden gespeichert."
+      },
+      "error": {
+        "name_empty": "Gib einen Namen ein.",
+        "name_exists": "Es gibt bereits ein Kind mit diesem Namen.",
+        "birth_date_in_future": "Das Geburtsdatum liegt in der Zukunft.",
+        "due_date_implausible": "Der errechnete Termin passt nicht zum Geburtsdatum. Er kann bis zu 19 Wochen nach oder 4 Wochen vor der Geburt liegen.",
+        "night_empty": "Beginn und Ende der Nacht dürfen nicht gleich sein.",
+        "wake_window_incomplete": "Gib das kürzeste und das längste Wachfenster an oder lass beide Felder leer.",
+        "wake_window_reversed": "Das längste Wachfenster darf nicht kürzer sein als das kürzeste.",
+        "caregiver_label_empty": "Jede Bezugsperson braucht einen Namen.",
+        "caregiver_label_exists": "Zwei Bezugspersonen haben denselben Namen.",
+        "person_unknown": "Diese Person gibt es nicht, oder sie ist ohne eindeutige ID nicht nutzbar.",
+        "person_exists": "Dieselbe Person ist doppelt ausgewählt."
+      },
+      "step": {
+        "profile": {
+          "title": "Kind",
+          "description": "Um wen geht es?",
+          "data": {
+            "name": "Name",
+            "birth_date": "Geburtsdatum",
+            "due_date": "Errechneter Geburtstermin",
+            "sex": "Geschlecht"
+          },
+          "data_description": {
+            "due_date": "Optional. Bei Frühgeborenen rechnet Schlummer dann mit dem korrigierten Alter.",
+            "sex": "Optional. Wird nur für die WHO-Perzentilen verwendet. Ohne Angabe werden keine Perzentilen gezeigt."
+          }
+        },
+        "sleep": {
+          "title": "Schlaf",
+          "description": "Lass beide Felder für das Wachfenster leer, um die Richtwerte für das Alter des Kindes zu verwenden.",
+          "data": {
+            "night_start": "Nacht beginnt um",
+            "night_end": "Nacht endet um",
+            "wake_window_min": "Kürzestes Wachfenster",
+            "wake_window_max": "Längstes Wachfenster",
+            "no_naps": "Macht keinen Mittagsschlaf mehr",
+            "interruption_minutes": "Standarddauer einer Unterbrechung"
+          },
+          "data_description": {
+            "wake_window_min": "Optional. Wachzeit, nach der das Kind frühestens wieder schlafen kann.",
+            "wake_window_max": "Optional. Wachzeit, nach der das Kind spätestens wieder schlafen sollte.",
+            "no_naps": "Schlummer empfiehlt dann nur noch eine Zeit für die Nacht.",
+            "interruption_minutes": "Gilt, wenn du eine Unterbrechung mit einem Tippen zählst. Du kannst sie danach ändern."
+          }
+        },
+        "caregivers": {
+          "title": "Bezugspersonen",
+          "description": "Wer bringt das Kind ins Bett? Du kannst eine Person aus Home Assistant verknüpfen, sie wird dann bei Anmeldung vorausgewählt. Ohne Verknüpfung genügt der Name.",
+          "data": {
+            "caregivers": "Bezugspersonen"
+          }
+        }
+      }
+    }
+  },
+  "issues": {
+    "removed_child": {
+      "title": "{name} wurde entfernt, die Aufzeichnungen sind noch da",
+      "fix_flow": {
+        "abort": {
+          "not_available": "Die Aufzeichnungen sind nicht mehr verfügbar, oder Schlummer läuft gerade nicht."
+        },
+        "step": {
+          "init": {
+            "title": "{name} wurde entfernt, die Aufzeichnungen sind noch da",
+            "description": "{name} wurde aus Schlummer entfernt. Die erfassten Daten bleiben erhalten, bis du entscheidest, was damit passiert.",
+            "menu_options": {
+              "restore": "Kind und Aufzeichnungen wiederherstellen",
+              "delete": "Aufzeichnungen endgültig löschen"
+            }
+          },
+          "delete": {
+            "title": "Alle Aufzeichnungen von {name} löschen?",
+            "description": "Alle Aufzeichnungen von {name} werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
+          }
+        }
+      }
+    }
+  },
+  "selector": {
+    "sex": {
+      "options": {
+        "female": "Weiblich",
+        "male": "Männlich"
+      }
+    },
+    "caregivers": {
+      "fields": {
+        "label": {
+          "name": "Name",
+          "description": "So erscheint er in der Karte, zum Beispiel Mama oder Oma."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Optional. Person in Home Assistant."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "records_too_new": {
+      "message": "Die Aufzeichnungen stammen von einer neueren Version von Schlummer. Installiere diese Version wieder, um sie zu nutzen."
+    }
+  }
+}
