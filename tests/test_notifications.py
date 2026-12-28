@@ -5,8 +5,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from datetime import timedelta
+import sys
+from types import SimpleNamespace
 from typing import Any
-from unittest.mock import patch
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
@@ -55,13 +56,12 @@ async def phone(
 
 
 @pytest.fixture(autouse=True)
-def app_service() -> Any:
-    """Let the companion app know the phone."""
-    with patch(
-        "homeassistant.components.mobile_app.util.get_notify_service",
-        return_value="mobile_app_phone",
-    ):
-        yield
+def app_service(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Replace the integration of the companion app, which needs many packages."""
+    util = SimpleNamespace(get_notify_service=lambda _hass, _hook: "mobile_app_phone")
+    package = "homeassistant.components.mobile_app"
+    monkeypatch.setitem(sys.modules, package, SimpleNamespace(util=util, __path__=[]))
+    monkeypatch.setitem(sys.modules, f"{package}.util", util)
 
 
 async def configure(
