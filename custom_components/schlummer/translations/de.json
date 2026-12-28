@@ -118,11 +118,292 @@
           "description": "Optional. Person in Home Assistant."
         }
       }
+    },
+    "sleep_type": {
+      "options": {
+        "nap": "Nickerchen",
+        "night": "Nachtschlaf"
+      }
+    },
+    "location": {
+      "options": {
+        "bed": "Bett",
+        "stroller": "Kinderwagen",
+        "car": "Auto",
+        "carrier": "Trage",
+        "other": "Sonstiges"
+      }
     }
   },
   "exceptions": {
     "records_too_new": {
       "message": "Die Aufzeichnungen stammen von einer neueren Version von Schlummer. Installiere diese Version wieder, um sie zu nutzen."
+    },
+    "time_in_future": {
+      "message": "Der Zeitpunkt liegt in der Zukunft."
+    },
+    "end_before_start": {
+      "message": "Das Ende muss nach dem Beginn liegen."
+    },
+    "interruption_without_duration": {
+      "message": "Eine Unterbrechung muss länger als null Minuten dauern."
+    },
+    "interruption_outside": {
+      "message": "Eine Unterbrechung liegt außerhalb der Schlafphase."
+    },
+    "overlap": {
+      "message": "Die Schlafphase überschneidet sich mit einer anderen."
+    },
+    "not_sleeping": {
+      "message": "Das Kind schläft gerade nicht."
+    },
+    "no_interruption": {
+      "message": "Es gibt keine Unterbrechung, die rückgängig gemacht werden kann."
+    },
+    "conflict": {
+      "message": "Jemand anderes hat diesen Eintrag inzwischen geändert. Prüfe die neuen Werte und versuche es noch einmal."
+    },
+    "unknown_phase": {
+      "message": "Diese Schlafphase gibt es nicht mehr."
+    },
+    "unknown_caregiver": {
+      "message": "Diese Bezugsperson ist für das Kind nicht eingerichtet."
+    },
+    "unknown_child": {
+      "message": "Dieses Kind gibt es nicht, oder Schlummer läuft gerade nicht."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "asleep": {
+        "name": "Schläft",
+        "state": {
+          "off": "Nein",
+          "on": "Ja"
+        }
+      }
+    },
+    "button": {
+      "fell_asleep": {
+        "name": "Eingeschlafen"
+      },
+      "got_up": {
+        "name": "Aufgestanden"
+      },
+      "interruption": {
+        "name": "Unterbrechung"
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "Zustand",
+        "state": {
+          "awake": "Wach",
+          "nap": "Nickerchen",
+          "night": "Nachtschlaf"
+        }
+      },
+      "since": {
+        "name": "Wach oder schläft seit"
+      },
+      "next_sleep": {
+        "name": "Nächster empfohlener Schlaf",
+        "state_attributes": {
+          "sleep_type": {
+            "name": "Typ",
+            "state": {
+              "nap": "Nickerchen",
+              "night": "Nachtschlaf"
+            }
+          },
+          "earliest": {
+            "name": "Frühestens"
+          },
+          "latest": {
+            "name": "Spätestens"
+          }
+        }
+      },
+      "bedtime": {
+        "name": "Voraussichtlicher Nachtschlaf"
+      },
+      "today_awake": {
+        "name": "Wachzeit heute"
+      },
+      "today_nap_sleep": {
+        "name": "Nickerchen-Schlaf heute"
+      },
+      "today_naps": {
+        "name": "Nickerchen heute"
+      },
+      "last_night_sleep": {
+        "name": "Schlaf letzte Nacht"
+      },
+      "last_night_awake": {
+        "name": "Wachzeit letzte Nacht"
+      },
+      "last_night_interruptions": {
+        "name": "Unterbrechungen letzte Nacht"
+      },
+      "last_caregiver": {
+        "name": "Zuletzt ins Bett gebracht von"
+      }
+    }
+  },
+  "services": {
+    "start_sleep": {
+      "name": "Schlaf starten",
+      "description": "Erfasst, dass das Kind jetzt eingeschlafen ist. Schläft es schon, passiert nichts.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "caregiver": {
+          "name": "Bezugsperson",
+          "description": "Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt."
+        }
+      }
+    },
+    "add_interruption": {
+      "name": "Unterbrechung zählen",
+      "description": "Zählt eine Unterbrechung des laufenden Schlafs. Der Schlaf geht weiter.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "duration": {
+          "name": "Dauer",
+          "description": "Dauer in Minuten. Ohne Angabe gilt die Standarddauer des Kindes."
+        }
+      }
+    },
+    "undo_interruption": {
+      "name": "Unterbrechung rückgängig machen",
+      "description": "Entfernt die letzte Unterbrechung des laufenden Schlafs.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "interruption_id": {
+          "name": "Unterbrechungs-ID",
+          "description": "Nur diese Unterbrechung rückgängig machen statt der letzten."
+        }
+      }
+    },
+    "end_sleep": {
+      "name": "Schlaf beenden",
+      "description": "Erfasst, dass das Kind jetzt aufgestanden ist.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        }
+      }
+    },
+    "create_sleep": {
+      "name": "Schlaf nachtragen",
+      "description": "Trägt eine Schlafphase nach.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Wann das Kind eingeschlafen ist."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Ohne Angabe ergibt er sich aus dem Beginn und der Nacht des Kindes."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch."
+        },
+        "interruptions": {
+          "name": "Unterbrechungen",
+          "description": "Liste der Unterbrechungen, jeweils mit Zeitpunkt und Dauer in Minuten. Sie ersetzt die vorhandene Liste."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Beliebiger Text mit bis zu 1000 Zeichen."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "Wo das Kind geschlafen hat."
+        },
+        "caregiver": {
+          "name": "Bezugsperson",
+          "description": "Name der Person, die das Kind ins Bett gebracht hat. Ein leerer Text leert das Feld."
+        }
+      }
+    },
+    "update_sleep": {
+      "name": "Schlaf ändern",
+      "description": "Ändert eine erfasste Schlafphase. Nicht angegebene Felder bleiben unverändert.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "sleep_id": {
+          "name": "Schlaf-ID",
+          "description": "ID der Schlafphase aus der Antwort einer anderen Aktion."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde."
+        },
+        "start": {
+          "name": "Beginn",
+          "description": "Wann das Kind eingeschlafen ist."
+        },
+        "type": {
+          "name": "Typ",
+          "description": "Nickerchen oder Nachtschlaf."
+        },
+        "end": {
+          "name": "Ende",
+          "description": "Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch."
+        },
+        "interruptions": {
+          "name": "Unterbrechungen",
+          "description": "Liste der Unterbrechungen, jeweils mit Zeitpunkt und Dauer in Minuten. Sie ersetzt die vorhandene Liste."
+        },
+        "note": {
+          "name": "Notiz",
+          "description": "Beliebiger Text mit bis zu 1000 Zeichen."
+        },
+        "location": {
+          "name": "Ort",
+          "description": "Wo das Kind geschlafen hat."
+        },
+        "caregiver": {
+          "name": "Bezugsperson",
+          "description": "Name der Person, die das Kind ins Bett gebracht hat. Ein leerer Text leert das Feld."
+        }
+      }
+    },
+    "delete_sleep": {
+      "name": "Schlaf löschen",
+      "description": "Löscht eine erfasste Schlafphase endgültig.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "sleep_id": {
+          "name": "Schlaf-ID",
+          "description": "ID der Schlafphase aus der Antwort einer anderen Aktion."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde."
+        }
+      }
     }
   }
 }

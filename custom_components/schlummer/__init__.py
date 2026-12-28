@@ -5,17 +5,31 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from dataclasses import dataclass
+from typing import Final
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import (
     ConfigEntryError,
     UnsupportedStorageVersionError,
 )
-from homeassistant.helpers import device_registry as dr, issue_registry as ir
+from homeassistant.helpers import (
+    config_validation as cv,
+    device_registry as dr,
+    issue_registry as ir,
+)
+from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
+from .manager import ChildManager
+from .services import async_setup_services
+from .settings import ChildSettings
 from .storage import ChildIndex, ChildStore, KnownChild
+from .websocket_api import async_setup_websocket_api
+
+CONFIG_SCHEMA: Final = cv.config_entry_only_config_schema(DOMAIN)
+PLATFORMS: Final = [Platform.BINARY_SENSOR, Platform.BUTTON, Platform.SENSOR]
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -23,10 +37,17 @@ class SchlummerData:
     """Runtime data of the config entry."""
 
     index: ChildIndex
-    stores: dict[str, ChildStore]
+    children: dict[str, ChildManager]
 
 
 type SchlummerConfigEntry = ConfigEntry[SchlummerData]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register what exists only once, no matter how often the entry reloads."""
+    async_setup_services(hass)
+    async_setup_websocket_api(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> bool:
@@ -48,13 +69,15 @@ async def _async_setup_children(
     await index.async_load()
 
     device_registry = dr.async_get(hass)
-    stores: dict[str, ChildStore] = {}
+    children: dict[str, ChildManager] = {}
     current: dict[str, KnownChild] = {}
 
     for subentry in entry.get_subentries_of_type(SUBENTRY_TYPE_CHILD):
         child_id = subentry.subentry_id
-        stores[child_id] = store = ChildStore(hass, child_id)
-        await store.async_load()
+        children[child_id] = manager = ChildManager(
+            hass, child_id, subentry.title, ChildSettings.from_config(subentry.data)
+        )
+        entry.async_on_unload(await manager.async_start())
         current[child_id] = KnownChild(name=subentry.title, config=dict(subentry.data))
         device_registry.async_get_or_create(
             config_entry_id=entry.entry_id,
@@ -69,14 +92,15 @@ async def _async_setup_children(
     removed = await _async_find_removed_children(hass, index, current)
     await index.async_replace(current | removed)
 
-    entry.runtime_data = SchlummerData(index=index, stores=stores)
+    entry.runtime_data = SchlummerData(index=index, children=children)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
     return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> bool:
     """Unload the config entry. Every change is on disk already."""
-    return True
+    return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> None:
