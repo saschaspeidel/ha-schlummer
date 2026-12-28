@@ -259,6 +259,32 @@ nutze deren Importfunktion und wähle das Komma aus.
 Die Karte bietet die Datei als Download an. Der Link gilt nur für den angemeldeten Benutzer
 und läuft nach 30 Sekunden ab. Schlummer speichert nie einen Export auf dem Server.
 
+### Import
+
+Die Karte liest dasselbe Format. Wähle **CSV importieren**, such eine Datei aus und prüfe
+die Vorschau. Sie zeigt, was ergänzt wird und welche Zeilen Probleme haben. Gespeichert
+wird erst, wenn du bestätigst.
+
+- Lege vorher ein Backup von Home Assistant an. Ein Import lässt sich nicht in einem Schritt
+  rückgängig machen.
+- Ein Import ergänzt nur. Vorhandene Einträge werden nie geändert, schon erfasste werden
+  übersprungen. Du kannst dieselbe Datei also noch einmal importieren.
+- Pflicht sind nur die Spalten `record` und `start` und bei jedem Schlaf `end`. Berechnete
+  Spalten werden ignoriert. Fehlt `type`, ergibt er sich aus dem Beginn und der Nacht des
+  Kindes.
+- Zeiten ohne Zeitverschiebung gelten in der Zeitzone von Home Assistant.
+- Getrennt wird mit Komma oder Semikolon, kodiert in UTF-8.
+
+Für den Umzug aus einer anderen App wandelst du deren Export in dieses Format um. Eine
+minimale Datei:
+
+```csv
+record,start,end,type,interruptions,weight_kg
+sleep,2026-12-01 19:30,2026-12-02 06:45,night,2026-12-01 23:15/5; 2026-12-02 03:00/10,
+sleep,2026-12-02 12:15,2026-12-02 13:40,nap,,
+measurement,2026-12-02,,,,11.4
+```
+
 ## So rechnet Schlummer
 
 - Nettoschlaf ist die Zeit zwischen Einschlafen und Aufstehen, abzüglich aller

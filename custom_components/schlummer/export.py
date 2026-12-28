@@ -53,7 +53,7 @@ COLUMNS: Final = (
 )
 
 # A spreadsheet would run a text that starts like this as a formula
-_FORMULA: Final = re.compile(r"'*[=+\-@\t\r]")
+FORMULA: Final = re.compile(r"'*[=+\-@\t\r]")
 
 
 def _time(value: datetime) -> str:
@@ -81,7 +81,7 @@ def _text(value: str | None) -> str:
     """
     if value is None:
         return ""
-    return f"'{value}" if _FORMULA.match(value) else value
+    return f"'{value}" if FORMULA.match(value) else value
 
 
 def _interruption(item: Interruption) -> str:

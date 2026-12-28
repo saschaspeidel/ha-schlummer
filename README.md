@@ -256,6 +256,29 @@ import function and select the comma.
 The card offers the file as a download with a link that is only valid for the signed-in
 user and expires after 30 seconds. Schlummer never stores an export on the server.
 
+### Import
+
+The card reads the same format. Select **Import CSV**, choose a file and check the preview,
+which shows what will be added and which lines have problems. Nothing is saved before you
+confirm.
+
+- Create a backup of Home Assistant before. An import cannot be undone in one step.
+- An import only adds. Existing entries are never changed, and entries that are already
+  recorded are skipped. So you can import the same file again.
+- Only `record` and `start` are required as columns, and `end` for every sleep. Calculated
+  columns are ignored. Without `type`, it follows from the start and the night of the child.
+- A time without an offset is in the time zone of Home Assistant.
+- The separator can be a comma or a semicolon, the encoding has to be UTF-8.
+
+To move from another app, convert its export to this format. A minimal file:
+
+```csv
+record,start,end,type,interruptions,weight_kg
+sleep,2026-12-01 19:30,2026-12-02 06:45,night,2026-12-01 23:15/5; 2026-12-02 03:00/10,
+sleep,2026-12-02 12:15,2026-12-02 13:40,nap,,
+measurement,2026-12-02,,,,11.4
+```
+
 ## How it calculates
 
 - Net sleep is the time between falling asleep and getting up, minus all interruptions.

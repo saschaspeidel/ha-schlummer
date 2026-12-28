@@ -4,6 +4,13 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Import of sleep and measurements from a CSV file in the format of the export, with a
+  preview
+
 ## [1.0.0] - 2026-12-28
 
 First release.

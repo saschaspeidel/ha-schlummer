@@ -82,7 +82,9 @@ export function makeHass(language = "en") {
   const sendMessagePromise = vi.fn<(message: Record<string, unknown>) => Promise<unknown>>(() =>
     Promise.resolve(null),
   );
+  const fetchWithAuth = vi.fn<HomeAssistant["fetchWithAuth"]>();
   const hass = {
+    fetchWithAuth,
     connection: {
       sendMessagePromise,
       subscribeMessage,
@@ -105,6 +107,7 @@ export function makeHass(language = "en") {
   return {
     hass,
     callService,
+    fetchWithAuth,
     sendMessagePromise,
     subscribeMessage,
     unsubscribe,
