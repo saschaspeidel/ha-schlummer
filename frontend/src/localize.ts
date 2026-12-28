@@ -102,6 +102,20 @@ const en = {
   lastDay: "Last day",
   download: "Download",
   invalidPeriod: "The last day has to be after the first day.",
+  import: "Import CSV",
+  importHelp:
+    "Adds sleep and measurements to {name}, from a file in the format of the export. Existing entries stay as they are. An import cannot be undone in one step, so create a backup of Home Assistant before.",
+  file: "CSV file",
+  importNow: "Import",
+  importPreview: "Will be imported:",
+  importDone: "Imported:",
+  importSleeps: "Sleep phases: {count}",
+  importMeasurements: "Measurements: {count}",
+  importKnown: "Already recorded: {count}",
+  importSkipped: "Skipped because of problems: {count}",
+  importProblems: "Show problems",
+  importLine: "Line {line}",
+  importMore: "And {count} more",
   failed: "That did not work. Check the connection to Home Assistant and try again.",
   selectChild: "Select a child in the settings of this card.",
   unavailable: "Schlummer is not running, or this child does not exist anymore.",
@@ -119,7 +133,7 @@ const en = {
   configToday: "Today's values",
   configHistory: "Last 7 days",
   configGrowth: "Weight and height",
-  configExport: "CSV export",
+  configExport: "CSV export and import",
 };
 
 export type TextKey = keyof typeof en;
@@ -221,6 +235,20 @@ const de: Record<TextKey, string> = {
   lastDay: "Letzter Tag",
   download: "Herunterladen",
   invalidPeriod: "Der letzte Tag muss nach dem ersten Tag liegen.",
+  import: "CSV importieren",
+  importHelp:
+    "Ergänzt Schlaf und Messwerte bei {name}, aus einer Datei im Format des Exports. Vorhandene Einträge bleiben unverändert. Ein Import lässt sich nicht in einem Schritt rückgängig machen, lege deshalb vorher ein Backup von Home Assistant an.",
+  file: "CSV-Datei",
+  importNow: "Importieren",
+  importPreview: "Wird importiert:",
+  importDone: "Importiert:",
+  importSleeps: "Schlafphasen: {count}",
+  importMeasurements: "Messwerte: {count}",
+  importKnown: "Schon erfasst: {count}",
+  importSkipped: "Wegen Problemen ausgelassen: {count}",
+  importProblems: "Probleme anzeigen",
+  importLine: "Zeile {line}",
+  importMore: "Und {count} weitere",
   failed:
     "Das hat nicht geklappt. Prüfe die Verbindung zu Home Assistant und versuche es noch einmal.",
   selectChild: "Wähle in den Einstellungen dieser Karte ein Kind aus.",
@@ -239,7 +267,7 @@ const de: Record<TextKey, string> = {
   configToday: "Tageswerte",
   configHistory: "Letzte 7 Tage",
   configGrowth: "Gewicht und Größe",
-  configExport: "CSV-Export",
+  configExport: "CSV-Export und -Import",
 };
 
 export type Translate = (key: TextKey, values?: Record<string, string | number>) => string;

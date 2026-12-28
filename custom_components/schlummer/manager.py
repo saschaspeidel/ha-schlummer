@@ -124,7 +124,7 @@ class ChildManager:
             hass,
             child_id,
             settings.sound,
-            is_night=lambda: self._classify(dt_util.utcnow()) is SleepType.NIGHT,
+            is_night=lambda: self.classify(dt_util.utcnow()) is SleepType.NIGHT,
             on_change=self._notify,
         )
 
@@ -188,7 +188,7 @@ class ChildManager:
                 return running
             phase = SleepPhase(
                 phase_id=uuid.uuid4().hex,
-                sleep_type=self._classify(now),
+                sleep_type=self.classify(now),
                 start=now,
                 caregiver_id=chosen.caregiver_id if chosen else None,
                 caregiver_label=chosen.label if chosen else None,
@@ -285,7 +285,7 @@ class ChildManager:
         def change(sleeps: list[SleepPhase]) -> SleepPhase:
             phase = SleepPhase(
                 phase_id=uuid.uuid4().hex,
-                sleep_type=self._classify(start),
+                sleep_type=self.classify(start),
                 start=start,
                 created_by=user_id,
                 changed_by=user_id,
@@ -342,9 +342,9 @@ class ChildManager:
             sleeps.sort(key=lambda phase: phase.start)
             return replace(records, sleeps=tuple(sleeps)), result
 
-        return await self._async_apply(apply)
+        return await self.async_change_records(apply)
 
-    async def _async_apply[ResultT](
+    async def async_change_records[ResultT](
         self, change: Callable[[ChildRecords], tuple[ChildRecords, ResultT]]
     ) -> ResultT:
         """Apply a change, save it and notify."""
@@ -427,7 +427,7 @@ class ChildManager:
                 changed_by=user_id,
                 changed_at=dt_util.utcnow(),
             )
-            self._put_measurement(items, measurement)
+            self.put_measurement(items, measurement)
             return measurement
 
         return await self._async_change_measurements(change)
@@ -453,7 +453,7 @@ class ChildManager:
                 revision=measurement.revision + 1,
             )
             items.remove(measurement)
-            self._put_measurement(items, changed)
+            self.put_measurement(items, changed)
             return changed
 
         return await self._async_change_measurements(change)
@@ -481,9 +481,9 @@ class ChildManager:
             items.sort(key=lambda item: item.day)
             return replace(records, measurements=tuple(items)), result
 
-        return await self._async_apply(apply)
+        return await self.async_change_records(apply)
 
-    def _put_measurement(
+    def put_measurement(
         self, items: list[Measurement], measurement: Measurement
     ) -> None:
         """Add a measurement if it is plausible."""
@@ -582,7 +582,7 @@ class ChildManager:
         for listener in list(self._listeners):
             listener()
 
-    def _classify(self, start: datetime) -> SleepType:
+    def classify(self, start: datetime) -> SleepType:
         """Return the type of sleep that starts at a point in time."""
         return classify(start, self.settings, dt_util.get_default_time_zone())
 

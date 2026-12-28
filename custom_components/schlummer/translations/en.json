@@ -249,6 +249,21 @@
     },
     "invalid_period": {
       "message": "The last day has to be after the first day."
+    },
+    "import_wrong_format": {
+      "message": "This is not a CSV file in the format of Schlummer."
+    },
+    "import_too_large": {
+      "message": "The file is larger than 10 MB."
+    },
+    "import_unreadable": {
+      "message": "A value is missing or cannot be read."
+    },
+    "import_without_end": {
+      "message": "The sleep has no end."
+    },
+    "import_note_too_long": {
+      "message": "The note is longer than 1000 characters."
     }
   },
   "entity": {

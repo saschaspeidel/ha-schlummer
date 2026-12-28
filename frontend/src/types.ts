@@ -92,6 +92,16 @@ export interface GrowthCurves {
   height: { day: string; values: number[] }[];
 }
 
+/** What an import adds, or would add. */
+export interface ImportResult {
+  sleeps: number;
+  measurements: number;
+  known: number;
+  skipped: number;
+  /** The first of the skipped rows, with the translation key of the reason. */
+  problems: { line: number; key: string }[];
+}
+
 /** The live view, sent after every change and once a minute. */
 export interface LiveView {
   available: true;
@@ -154,6 +164,7 @@ export interface HomeAssistant {
   entities: Record<string, { platform?: string; device_id?: string } | undefined>;
   localize(key: string): string;
   loadBackendTranslation(category: string, integration: string): Promise<unknown>;
+  fetchWithAuth(path: string, init?: RequestInit): Promise<Response>;
   callService(
     domain: string,
     service: string,

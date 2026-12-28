@@ -473,6 +473,61 @@ describe("weight and height", () => {
   });
 });
 
+describe("import", () => {
+  const result = { sleeps: 2, measurements: 1, known: 3, skipped: 1 };
+  const answer = (data: unknown, ok = true): Response =>
+    ({ ok, json: () => Promise.resolve(data) }) as Response;
+  const root = (): ShadowRoot => {
+    const found = card.shadowRoot?.querySelector("schlummer-import-dialog")?.shadowRoot;
+    if (!found) throw new Error("No dialog");
+    return found;
+  };
+  const choose = async (): Promise<void> => {
+    const input = root().querySelector("input");
+    if (!input) throw new Error("No field");
+    Object.defineProperty(input, "files", {
+      configurable: true,
+      value: [new File(["record,start"], "a.csv")],
+    });
+    input.dispatchEvent(new Event("change"));
+    await settle();
+    await settle();
+  };
+
+  it("shows a preview and imports only after a confirmation", async () => {
+    await show();
+    mock.send(makeView());
+    await settle();
+    button("Import CSV").click();
+    await settle();
+    expect(button("Import", root()).disabled).toBe(true);
+    mock.fetchWithAuth.mockResolvedValue(
+      answer({ ...result, problems: [{ line: 7, key: "overlap" }] }),
+    );
+    await choose();
+    expect(mock.fetchWithAuth.mock.calls[0]?.[0]).toBe("/api/schlummer/import/d1?preview=1");
+    expect(text(root())).toContain("Will be imported: Sleep phases: 2");
+    expect(text(root())).toContain("Line 7: [component.schlummer.exceptions.overlap.message]");
+    button("Import", root()).click();
+    await settle();
+    await settle();
+    expect(mock.fetchWithAuth.mock.calls[1]?.[0]).toBe("/api/schlummer/import/d1");
+    expect(text(root())).toContain("Imported: Sleep phases: 2");
+    expect(mock.fetchWithAuth).toHaveBeenCalledTimes(2);
+  });
+
+  it("tells why a file is refused", async () => {
+    await show();
+    mock.send(makeView());
+    await settle();
+    button("Import CSV").click();
+    mock.fetchWithAuth.mockResolvedValue(answer({ key: "import_wrong_format" }, false));
+    await choose();
+    expect(text(root())).toContain("exceptions.import_wrong_format.message");
+    expect(button("Import", root()).disabled).toBe(true);
+  });
+});
+
 describe("connection", () => {
   it("subscribes again after a reconnect and after a failure", async () => {
     await show();

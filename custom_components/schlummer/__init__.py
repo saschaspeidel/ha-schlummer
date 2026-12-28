@@ -22,6 +22,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
+from .csv_import import ImportView
 from .export import ExportView
 from .frontend import async_load_card, async_serve_card
 from .growth import async_get_growth_reference
@@ -54,6 +55,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_websocket_api(hass)
     await async_serve_card(hass)
     hass.http.register_view(ExportView())
+    hass.http.register_view(ImportView())
     return True
 
 

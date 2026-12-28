@@ -12,6 +12,8 @@ import type { RunAction } from "./entry-dialog";
 import "./export-dialog";
 import type { Download, ExportDialog } from "./export-dialog";
 import "./growth-section";
+import "./import-dialog";
+import type { ImportDialog, SendFile } from "./import-dialog";
 import { type TextKey, type Translate, createTranslate } from "./localize";
 import "./measurement-dialog";
 import type { MeasurementDialog } from "./measurement-dialog";
@@ -25,6 +27,7 @@ import type {
   DaySummary,
   GrowthCurves,
   HomeAssistant,
+  ImportResult,
   LiveView,
   Measurement,
   SleepPhase,
@@ -87,6 +90,7 @@ export class SchlummerCard extends LitElement {
   @query("schlummer-sleep-dialog") private dialog!: SleepDialog;
   @query("schlummer-measurement-dialog") private measurementDialog!: MeasurementDialog;
   @query("schlummer-export-dialog") private exportDialog!: ExportDialog;
+  @query("schlummer-import-dialog") private importDialog!: ImportDialog;
 
   private hassObject?: HomeAssistant;
   private t: Translate = createTranslate("en");
@@ -296,10 +300,10 @@ export class SchlummerCard extends LitElement {
   // --- Actions ----------------------------------------------------------------
 
   /** Returns the text of the integration for the reason of a failure. */
-  private reason(key: string | null | undefined): string {
+  private readonly reason = (key: string | null | undefined): string => {
     const text = key && this.hassObject?.localize(`component.${DOMAIN}.exceptions.${key}.message`);
     return text || this.t("failed");
-  }
+  };
 
   private readonly run: RunAction = async (action, data) => {
     const hass = this.hassObject;
@@ -390,6 +394,18 @@ export class SchlummerCard extends LitElement {
     }
   };
 
+  private readonly sendFile: SendFile = async (file, preview) => {
+    try {
+      const path = `/api/schlummer/import/${this.config?.device_id}${preview ? "?preview=1" : ""}`;
+      const response = await this.hassObject?.fetchWithAuth(path, { method: "POST", body: file });
+      if (!response) return this.reason(null);
+      if (response.ok) return (await response.json()) as ImportResult;
+      return this.reason(((await response.json()) as { key?: string }).key);
+    } catch {
+      return this.reason(null);
+    }
+  };
+
   // --- Rendering --------------------------------------------------------------
 
   private shows(section: keyof typeof SECTIONS): boolean {
@@ -451,9 +467,14 @@ export class SchlummerCard extends LitElement {
         ${
           this.shows("show_export")
             ? html`
-                <button class="quiet" @click=${() => this.exportDialog.open(todayOf(view))}>
-                  <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>${t("export")}
-                </button>
+                <div class="files">
+                  <button class="quiet" @click=${() => this.exportDialog.open(todayOf(view))}>
+                    <ha-icon icon="mdi:download" aria-hidden="true"></ha-icon>${t("export")}
+                  </button>
+                  <button class="quiet" @click=${() => this.importDialog.open()}>
+                    <ha-icon icon="mdi:upload" aria-hidden="true"></ha-icon>${t("import")}
+                  </button>
+                </div>
               `
             : nothing
         }
@@ -480,6 +501,13 @@ export class SchlummerCard extends LitElement {
         .download=${this.download}
         .dark=${this.dark}
       ></schlummer-export-dialog>
+      <schlummer-import-dialog
+        .t=${t}
+        .send=${this.sendFile}
+        .reason=${this.reason}
+        .child=${this.config.name || view.name}
+        .dark=${this.dark}
+      ></schlummer-import-dialog>
     `;
   }
 
@@ -915,6 +943,12 @@ export class SchlummerCard extends LitElement {
         min-height: 92px;
         padding: 8px 4px;
         font-size: 17px;
+      }
+      .files {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 0 8px;
       }
       .next {
         display: flex;

@@ -13,7 +13,7 @@ from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 
 # Raise it with every change of the card, together with frontend/package.json.
 # The card compares it with its own version to notice an outdated copy.
-CARD_VERSION: Final = "1.0.0"
+CARD_VERSION: Final = "1.1.0"
 
 CARD_PATH: Final = Path(__file__).parent / "www" / "schlummer-card.js"
 CARD_URL: Final = "/schlummer/schlummer-card.js"
