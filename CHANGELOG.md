@@ -17,3 +17,6 @@ All notable changes are listed here. The format follows
 - Entities and actions for every child
 - Live updates for several clients, conflict detection for simultaneous edits
 - Anonymous diagnostics
+- Dashboard card with the current state, large buttons, the next sleep, today's
+  values and the last 7 days, including a visual editor
+- Adding, changing and deleting sleep in the card

@@ -1,9 +1,17 @@
 {
   "domain": "schlummer",
   "name": "Schlummer",
-  "categories": ["health_wellbeing"],
-  "codeowners": ["@saschaspeidel"],
+  "categories": [
+    "health_wellbeing"
+  ],
+  "codeowners": [
+    "@saschaspeidel"
+  ],
   "config_flow": true,
+  "dependencies": [
+    "frontend",
+    "http"
+  ],
   "documentation": "https://github.com/saschaspeidel/ha-schlummer",
   "integration_type": "service",
   "iot_class": "calculated",

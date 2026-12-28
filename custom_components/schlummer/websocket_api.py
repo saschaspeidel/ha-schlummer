@@ -10,11 +10,19 @@ from typing import Any, Final
 import probatio
 
 from homeassistant.components import websocket_api
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.config_entries import (
+    SIGNAL_CONFIG_ENTRY_CHANGED,
+    ConfigEntry,
+    ConfigEntryChange,
+)
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.util import dt as dt_util
 
+from .const import DOMAIN
+from .frontend import CARD_VERSION
 from .logic import DaySummary, NightSummary, day_of
 from .manager import ChildManager
 from .models import SleepPhase
@@ -80,7 +88,12 @@ def _period(manager: ChildManager, first: date, last: date) -> dict[str, Any]:
         return {**item.as_dict(), "day": day.isoformat()}
 
     phases = []
+    # The assignment to a day is too expensive for the records of several years.
+    # The margin covers night sleep that starts on the day before.
+    relevant = begin - timedelta(days=2)
     for item in manager.records.sleeps:
+        if item.end is not None and item.end < relevant:
+            continue
         day = day_of(item, manager.settings, tz)
         visible = item.start < finish and (item.end is None or item.end > begin)
         if first <= day <= last or visible:
@@ -98,6 +111,9 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
     suggestion = overview.suggestion
     today = overview.today.day
     return {
+        "available": True,
+        # Lets a card from the browser cache notice that it is outdated
+        "version": CARD_VERSION,
         "name": manager.name,
         "now": _time(dt_util.utcnow()),
         "current": overview.current.as_dict() if overview.current else None,
@@ -134,18 +150,54 @@ def ws_subscribe(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Send the live view now and after every change."""
-    try:
-        manager = async_get_manager(hass, msg["device_id"])
-    except HomeAssistantError as err:
-        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, str(err))
-        return
+    """Send the live view now and after every change.
+
+    The subscription outlives a reload, which follows every change of the
+    settings. In between, or if the child was removed, the view is unavailable.
+    """
+    followed: ChildManager | None = None
+    stop_following: CALLBACK_TYPE | None = None
 
     @callback
     def send() -> None:
-        connection.send_event(msg["id"], _snapshot(manager, connection.user.id))
+        if followed is None:
+            connection.send_event(msg["id"], {"available": False})
+        else:
+            connection.send_event(msg["id"], _snapshot(followed, connection.user.id))
 
-    connection.subscriptions[msg["id"]] = manager.async_add_listener(send)
+    @callback
+    def follow() -> bool:
+        """Listen to the current manager of the child. Returns if it changed."""
+        nonlocal followed, stop_following
+        try:
+            manager = async_get_manager(hass, msg["device_id"])
+        except HomeAssistantError:
+            manager = None
+        if manager is followed:
+            return False
+        if stop_following is not None:
+            stop_following()
+        followed = manager
+        stop_following = manager.async_add_listener(send) if manager else None
+        return True
+
+    @callback
+    def entry_changed(_change: ConfigEntryChange, entry: ConfigEntry) -> None:
+        if entry.domain == DOMAIN and follow():
+            send()
+
+    stop_waiting = async_dispatcher_connect(
+        hass, SIGNAL_CONFIG_ENTRY_CHANGED, entry_changed
+    )
+
+    @callback
+    def unsubscribe() -> None:
+        stop_waiting()
+        if stop_following is not None:
+            stop_following()
+
+    follow()
+    connection.subscriptions[msg["id"]] = unsubscribe
     connection.send_result(msg["id"])
     send()
 
