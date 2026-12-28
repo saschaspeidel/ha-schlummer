@@ -1,0 +1,285 @@
+"""Tests for the config flow."""
+
+# Author: Sascha Speidel
+# Created: 2026-12-28
+# SPDX-License-Identifier: GPL-3.0-only
+
+import json
+from pathlib import Path
+from typing import Any
+
+from freezegun.api import FrozenDateTimeFactory
+import pytest
+from pytest_homeassistant.common import MockConfigEntry
+
+from homeassistant.config_entries import (
+    SOURCE_RECONFIGURE,
+    SOURCE_USER,
+    SubentryFlowResult,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import entity_registry as er
+
+from custom_components.schlummer.const import DOMAIN
+
+PROFILE = {"name": " Kind C ", "birth_date": "2026-03-01"}
+SLEEP = {
+    "night_start": "19:00:00",
+    "night_end": "07:00:00",
+    "no_naps": False,
+    "interruption_minutes": 5.0,
+}
+
+
+@pytest.fixture(autouse=True)
+def fixed_date(freezer: FrozenDateTimeFactory) -> None:
+    """Pin the date, the validation compares with today."""
+    freezer.move_to("2026-12-28 12:00:00+00:00")
+
+
+@pytest.fixture
+def persons(entity_registry: er.EntityRegistry) -> list[str]:
+    """Register two persons."""
+    return [
+        entity_registry.async_get_or_create(
+            "person", "person", f"id-{number}", suggested_object_id=f"test_{number}"
+        ).entity_id
+        for number in (1, 2)
+    ]
+
+
+async def start(
+    hass: HomeAssistant, entry: MockConfigEntry, child_id: str | None = None
+) -> SubentryFlowResult:
+    """Start to add a child, or to change the given one."""
+    if child_id is None:
+        context: Any = {"source": SOURCE_USER}
+    else:
+        context = {"source": SOURCE_RECONFIGURE, "subentry_id": child_id}
+    return await hass.config_entries.subentries.async_init(
+        (entry.entry_id, "child"), context=context
+    )
+
+
+async def submit(
+    hass: HomeAssistant, result: SubentryFlowResult, *steps: dict[str, Any]
+) -> SubentryFlowResult:
+    """Submit one or more steps."""
+    for user_input in steps:
+        result = await hass.config_entries.subentries.async_configure(
+            result["flow_id"], dict(user_input)
+        )
+    await hass.async_block_till_done()
+    return result
+
+
+async def test_setup_continues_with_first_child(hass: HomeAssistant) -> None:
+    """The config flow creates the entry and opens the form for a child."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert result["type"] is FlowResultType.FORM
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    flow_id = result["next_flow"][1]
+    flows = hass.config_entries.subentries.async_progress()
+    assert [(flow["flow_id"], flow["step_id"]) for flow in flows] == [
+        (flow_id, "profile")
+    ]
+
+    # The integration can only be set up once
+    second = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_USER}
+    )
+    assert second["reason"] == "single_instance_allowed"
+
+
+async def test_add_child(
+    hass: HomeAssistant, entry: MockConfigEntry, persons: list[str]
+) -> None:
+    """All settings are stored, the new child is loaded without a restart."""
+    result = await submit(
+        hass,
+        await start(hass, entry),
+        PROFILE | {"due_date": "2026-04-12", "sex": "female"},
+        SLEEP | {"wake_window_min": 90.0, "wake_window_max": 120.0},
+        {"caregivers": [{"label": "Mama", "person": persons[0]}, {"label": "Oma"}]},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+    child = next(s for s in entry.subentries.values() if s.title == "Kind C")
+    caregivers = child.data["caregivers"]
+    assert [(c["label"], c["person_id"]) for c in caregivers] == [
+        ("Mama", "id-1"),
+        ("Oma", None),
+    ]
+    assert len({c["id"] for c in caregivers}) == 2
+    assert {k: v for k, v in child.data.items() if k != "caregivers"} == {
+        "birth_date": "2026-03-01",
+        "due_date": "2026-04-12",
+        "sex": "female",
+        "night_start": "19:00:00",
+        "night_end": "07:00:00",
+        "wake_window_min": 90,
+        "wake_window_max": 120,
+        "no_naps": False,
+        "interruption_minutes": 5,
+    }
+    assert child.subentry_id in entry.runtime_data.stores
+
+
+async def test_reconfigure_clears_optional_fields(
+    hass: HomeAssistant, entry: MockConfigEntry
+) -> None:
+    """An optional field that is left empty is removed again."""
+    await submit(
+        hass,
+        await start(hass, entry, "child-a"),
+        PROFILE | {"sex": "male"},
+        SLEEP | {"wake_window_min": 90, "wake_window_max": 120},
+        {},
+    )
+    assert entry.subentries["child-a"].title == "Kind C"
+    assert entry.subentries["child-a"].data["sex"] == "male"
+
+    result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP, {})
+    assert result["reason"] == "reconfigure_successful"
+    data = entry.subentries["child-a"].data
+    assert not {"sex", "wake_window_min", "wake_window_max"} & set(data)
+    assert len(entry.subentries) == 2
+
+
+async def test_caregivers_keep_their_id(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    persons: list[str],
+    entity_registry: er.EntityRegistry,
+) -> None:
+    """Records stay assigned after a caregiver was changed."""
+
+    async def save(*rows: dict[str, str]) -> dict[str, str]:
+        result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP)
+        await submit(hass, result, {"caregivers": list(rows)})
+        saved = entry.subentries["child-a"].data["caregivers"]
+        return {caregiver["label"]: caregiver["id"] for caregiver in saved}
+
+    first = await save({"label": "Mama", "person": persons[0]}, {"label": "Oma"})
+
+    # Renaming the caregiver or the entity keeps the ID, as does linking a person
+    entity_registry.async_update_entity(persons[0], new_entity_id="person.renamed")
+    second = await save(
+        {"label": "Mami", "person": "person.renamed"},
+        {"label": "Oma", "person": persons[1]},
+    )
+    assert second == {"Mami": first["Mama"], "Oma": first["Oma"]}
+
+    # A deleted person disappears from the form, the caregiver stays
+    entity_registry.async_remove("person.renamed")
+    result = await submit(hass, await start(hass, entry, "child-a"), PROFILE, SLEEP)
+    schema = result["data_schema"].schema
+    assert next(iter(schema)).description["suggested_value"] == [
+        {"label": "Mami"},
+        {"label": "Oma", "person": persons[1]},
+    ]
+    third = await save({"label": "Mami"}, {"label": "Papa"})
+    assert third["Mami"] == first["Mama"]
+    assert third["Papa"] not in first.values()
+
+
+@pytest.mark.parametrize(
+    ("changes", "errors"),
+    [
+        ({"name": "  "}, {"name": "name_empty"}),
+        ({"name": "kind a"}, {"name": "name_exists"}),
+        ({"birth_date": "2026-12-29"}, {"birth_date": "birth_date_in_future"}),
+        ({"due_date": "2026-01-01"}, {"due_date": "due_date_implausible"}),
+        ({"due_date": "2026-09-01"}, {"due_date": "due_date_implausible"}),
+    ],
+)
+async def test_invalid_profile(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    changes: dict[str, str],
+    errors: dict[str, str],
+) -> None:
+    """The first step explains what is wrong and can be corrected."""
+    result = await submit(hass, await start(hass, entry), PROFILE | changes)
+    assert (result["step_id"], result["errors"]) == ("profile", errors)
+    assert (await submit(hass, result, PROFILE))["step_id"] == "sleep"
+
+
+@pytest.mark.parametrize(
+    ("changes", "errors"),
+    [
+        ({"night_end": "19:00:00"}, {"night_end": "night_empty"}),
+        ({"wake_window_min": 90}, {"wake_window_max": "wake_window_incomplete"}),
+        ({"wake_window_max": 90}, {"wake_window_min": "wake_window_incomplete"}),
+        (
+            {"wake_window_min": 90, "wake_window_max": 60},
+            {"wake_window_max": "wake_window_reversed"},
+        ),
+    ],
+)
+async def test_invalid_sleep(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    changes: dict[str, Any],
+    errors: dict[str, str],
+) -> None:
+    """The second step explains what is wrong and can be corrected."""
+    result = await submit(hass, await start(hass, entry), PROFILE, SLEEP | changes)
+    assert (result["step_id"], result["errors"]) == ("sleep", errors)
+    assert (await submit(hass, result, SLEEP))["step_id"] == "caregivers"
+
+
+@pytest.mark.parametrize(
+    ("rows", "error"),
+    [
+        ([{"label": " "}], "caregiver_label_empty"),
+        ([{"label": "Oma"}, {"label": "oma "}], "caregiver_label_exists"),
+        ([{"label": "Oma", "person": "person.missing"}], "person_unknown"),
+        (
+            [
+                {"label": "Mama", "person": "person.test_1"},
+                {"label": "Papa", "person": "person.test_1"},
+            ],
+            "person_exists",
+        ),
+    ],
+)
+@pytest.mark.usefixtures("persons")
+async def test_invalid_caregivers(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    rows: list[dict[str, str]],
+    error: str,
+) -> None:
+    """The third step explains what is wrong and can be corrected."""
+    result = await submit(
+        hass, await start(hass, entry), PROFILE, SLEEP, {"caregivers": rows}
+    )
+    assert (result["step_id"], result["errors"]) == (
+        "caregivers",
+        {"caregivers": error},
+    )
+    result = await submit(hass, result, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+def test_translations_have_the_same_keys() -> None:
+    """German and English cover exactly the same texts."""
+
+    def keys(value: Any, prefix: str = "") -> set[str]:
+        if not isinstance(value, dict):
+            return {prefix}
+        return set().union(*(keys(v, f"{prefix}.{k}") for k, v in value.items()))
+
+    folder = Path(__file__).parents[1] / "custom_components/schlummer/translations"
+    english, german = (
+        keys(json.loads((folder / f"{language}.json").read_text(encoding="utf-8")))
+        for language in ("en", "de")
+    )
+    assert english == german
