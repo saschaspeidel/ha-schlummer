@@ -25,6 +25,7 @@
       "today_awake": { "default": "mdi:eye-outline" },
       "today_nap_sleep": { "default": "mdi:sleep" },
       "today_naps": { "default": "mdi:counter" },
+      "wake_up": { "default": "mdi:weather-sunset-up" },
       "weight": { "default": "mdi:scale" },
       "weight_percentile": { "default": "mdi:chart-bell-curve-cumulative" }
     }

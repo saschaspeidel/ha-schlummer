@@ -65,6 +65,13 @@ HABIT_MINIMUM: Final = 5
 # A child that falls asleep again within this time was not really up
 SHORT_BREAK: Final = timedelta(minutes=30)
 
+# A shorter night in the records is incomplete
+SHORTEST_NIGHT: Final = timedelta(hours=4)
+
+# If a child sleeps longer than usual, the days with even longer sleep count,
+# provided there are at least this many
+LONGER_SLEEP_MINIMUM: Final = 3
+
 # More sleep phases than a child has on one day
 DAY_PHASES: Final = 20
 
@@ -589,6 +596,93 @@ def suggest(
         bedtime=bedtime,
         basis=basis,
     )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class WakeForecast:
+    """When a sleeping child probably wakes up."""
+
+    earliest: datetime
+    expected: datetime
+    latest: datetime
+
+
+def forecast_wake(
+    phases: Sequence[SleepPhase], settings: ChildSettings, tz: tzinfo, now: datetime
+) -> WakeForecast | None:
+    """Forecast the end of the running sleep phase from the last days.
+
+    There are no guide values for that, so the result is None until enough sleep
+    is recorded.
+    """
+    if not phases or phases[-1].end is not None:
+        return None
+    if phases[-1].sleep_type is SleepType.NIGHT:
+        start, lengths = _usual_nights(phases, settings, tz, now)
+    else:
+        start, lengths = phases[-1].start, _usual_naps(phases, tz, now)
+    if len(lengths) < HABIT_MINIMUM:
+        return None
+
+    lengths.sort()
+    longer = [length for length in lengths if length > now - start]
+    if len(longer) >= LONGER_SLEEP_MINIMUM:
+        lengths = longer
+    expected = _quantile(lengths, 0.5)
+    return WakeForecast(
+        earliest=start
+        + min(_quantile(lengths, HABIT_OUTLIERS), expected - HABIT_MARGIN),
+        expected=start + expected,
+        latest=start
+        + max(_quantile(lengths, 1 - HABIT_OUTLIERS), expected + HABIT_MARGIN),
+    )
+
+
+def _usual_nights(
+    phases: Sequence[SleepPhase], settings: ChildSettings, tz: tzinfo, now: datetime
+) -> tuple[datetime, list[timedelta]]:
+    """Return the start of the running night, and how long it usually lasts.
+
+    A night goes on if the child was up in between. The usual time of day counts
+    as much as the length, so after a late bedtime the child wakes up half as
+    much later.
+    """
+    nights: dict[date, list[SleepPhase]] = {}
+    for phase in reversed(phases):
+        # The running phase always counts, even if its end was forgotten long ago
+        if phase.start < now - HABIT_DAYS and nights:
+            break
+        if phase.sleep_type is SleepType.NIGHT:
+            nights.setdefault(day_of(phase, settings, tz), []).append(phase)
+    # Sorted from the latest to the earliest, like the phases within a night
+    running, *past = nights.values()
+    start = running[-1].start
+    lengths: list[timedelta] = []
+    for night in past:
+        end = night[0].end
+        if end is not None and end - night[-1].start >= SHORTEST_NIGHT:
+            length = end - night[-1].start
+            lengths.append(length + _clock_difference(night[-1].start, start, tz) / 2)
+    return start, lengths
+
+
+def _usual_naps(
+    phases: Sequence[SleepPhase], tz: tzinfo, now: datetime
+) -> list[timedelta]:
+    """Return how long the same nap of the day usually lasts, or any nap."""
+    number = _naps_before(phases[-DAY_PHASES:], tz)
+    same: list[timedelta] = []
+    others: list[timedelta] = []
+    for index in range(len(phases) - 1, -1, -1):
+        phase = phases[index]
+        if phase.start < now - HABIT_DAYS:
+            break
+        if phase.sleep_type is SleepType.NIGHT or phase.end is None:
+            continue
+        day = phases[max(0, index + 1 - DAY_PHASES) : index + 1]
+        target = same if _naps_before(day, tz) == number else others
+        target.append(phase.end - phase.start)
+    return same if len(same) >= HABIT_MINIMUM else same + others
 
 
 def _is_bedtime(

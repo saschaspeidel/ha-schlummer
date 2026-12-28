@@ -17,6 +17,7 @@ from custom_components.schlummer.logic import (
     awake_duration,
     classify,
     day_of,
+    forecast_wake,
     gross_duration,
     last_completed_night,
     net_duration,
@@ -453,6 +454,59 @@ def test_suggest_learns_the_bedtime_without_naps() -> None:
     changed = suggest(usual_days(1, 6), settings, TZ, at("7 08:00"))
     assert changed is not None
     assert changed.suggested == at("7 19:00")
+
+
+def test_forecast_of_the_night() -> None:
+    """The length and the usual time in the morning count the same."""
+    days = usual_days(1, 6)
+    asleep = [*days, phase(at("7 12:00"), at("7 13:30"))]
+    # Up at night: the night still began at 21:30, an hour later than usual
+    asleep.append(phase(at("7 21:30"), at("8 01:00"), NIGHT))
+    asleep.append(phase(at("8 01:20"), None, NIGHT))
+    forecast = forecast_wake(asleep, SETTINGS, TZ, at("8 02:00"))
+    assert forecast is not None
+    assert forecast.expected == at("8 07:30")
+    assert (forecast.earliest, forecast.latest) == (at("8 07:15"), at("8 07:45"))
+
+
+def test_forecast_of_a_nap() -> None:
+    """Longer days count once the child sleeps longer than usual."""
+    naps = [
+        phase(at(f"{day} 12:00"), at(f"{day} 12:00") + minutes(length))
+        for day, length in enumerate((30, 40, 50, 100, 110, 120, 45), start=1)
+    ]
+    phases = [*naps, phase(at("8 12:00"), None)]
+
+    def expected(now: str) -> datetime | None:
+        forecast = forecast_wake(phases, SETTINGS, TZ, at(now))
+        return forecast and forecast.expected
+
+    assert expected("8 12:05") == at("8 12:50")
+    assert expected("8 12:55") == at("8 13:50")
+    # No other day is left to compare with
+    assert expected("8 14:30") == at("8 12:50")
+
+
+def test_forecast_of_an_additional_nap() -> None:
+    """The second nap is compared with any nap if it is an exception."""
+    phases = [*usual_days(1, 6), phase(at("7 12:00"), at("7 13:30"))]
+    second = [*phases, phase(at("7 17:00"), None)]
+    forecast = forecast_wake(second, SETTINGS, TZ, at("7 17:05"))
+    assert forecast is not None
+    assert forecast.expected == at("7 18:30")
+
+
+def test_no_forecast() -> None:
+    """There is none while awake, without data or with too few days."""
+    days = usual_days(1, 5)
+    assert forecast_wake([], SETTINGS, TZ, at("6 08:00")) is None
+    assert forecast_wake(days, SETTINGS, TZ, at("6 08:00")) is None
+    # The last of the five nights is broken off, the others are too few
+    cut = [*days[:-1], phase(at("5 20:30"), at("5 22:00"), NIGHT)]
+    cut.append(phase(at("6 20:30"), None, NIGHT))
+    assert forecast_wake(cut, SETTINGS, TZ, at("6 21:00")) is None
+    # The end was forgotten weeks ago
+    assert forecast_wake(cut, SETTINGS, TZ, at("28 21:00")) is None
 
 
 def test_no_suggestion() -> None:

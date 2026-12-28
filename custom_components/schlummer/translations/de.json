@@ -328,6 +328,17 @@
       "bedtime": {
         "name": "Voraussichtlicher Nachtschlaf"
       },
+      "wake_up": {
+        "name": "Voraussichtliches Aufwachen",
+        "state_attributes": {
+          "earliest": {
+            "name": "Frühestens"
+          },
+          "latest": {
+            "name": "Spätestens"
+          }
+        }
+      },
       "today_awake": {
         "name": "Wachzeit heute"
       },

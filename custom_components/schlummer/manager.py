@@ -24,7 +24,9 @@ from .logic import (
     NightSummary,
     SleepError,
     Suggestion,
+    WakeForecast,
     classify,
+    forecast_wake,
     last_completed_night,
     suggest,
     summarize_days,
@@ -96,6 +98,8 @@ class Overview:
     last_night: NightSummary | None
     last_caregiver: str | None
     suggestion: Suggestion | None
+    # Only while the child is asleep
+    wake_up: WakeForecast | None
     # The latest value of each kind
     growth: dict[MeasurementKind, GrowthValue]
 
@@ -607,6 +611,7 @@ class ChildManager:
                 None,
             ),
             suggestion=suggest(sleeps, self.settings, tz, now),
+            wake_up=forecast_wake(sleeps, self.settings, tz, now),
             growth=self._latest_growth(),
         )
 

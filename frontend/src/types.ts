@@ -60,6 +60,13 @@ export interface Suggestion {
   basis: "habits" | "own" | "age";
 }
 
+/** When a sleeping child probably wakes up. */
+export interface WakeForecast {
+  earliest: string;
+  expected: string;
+  latest: string;
+}
+
 /** The sound to fall asleep to. It is playing if there is an end. */
 export interface Sound {
   ends_at: string | null;
@@ -113,6 +120,8 @@ export interface LiveView {
   current: SleepPhase | null;
   since: string | null;
   suggestion: Suggestion | null;
+  /** Only while the child is asleep and enough sleep is recorded. */
+  wake_up: WakeForecast | null;
   /** Null if no sound is set up. */
   sound: Sound | null;
   interruption_minutes: number;
