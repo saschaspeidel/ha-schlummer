@@ -467,10 +467,40 @@ async def test_history(
         (("2026-11-10", "2026-11-11", "missing"), "not_found"),
     ):
         assert (await history(*arguments))["error"]["code"] == code
-    await client.send_json_auto_id(
-        {"type": "schlummer/subscribe", "device_id": "missing"}
-    )
-    assert (await client.receive_json())["error"]["code"] == "not_found"
+
+
+async def test_live_view_survives_reload(
+    hass: HomeAssistant,
+    devices: dict[str, str],
+    entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The view goes on after the settings changed or the child was removed."""
+    client = await hass_ws_client(hass)
+
+    async def next_view() -> dict[str, Any]:
+        view: dict[str, Any] = (await client.receive_json())["event"]
+        return view
+
+    for device_id in ("missing", devices["child-a"]):
+        await client.send_json_auto_id(
+            {"type": "schlummer/subscribe", "device_id": device_id}
+        )
+        assert (await client.receive_json())["success"]
+        assert (await next_view())["available"] is (device_id != "missing")
+
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await next_view() == {"available": False}
+    assert (await next_view())["available"]
+
+    # The view follows the new manager
+    await press(hass, "fell_asleep")
+    assert (await next_view())["current"]
+
+    hass.config_entries.async_remove_subentry(entry, "child-a")
+    await hass.async_block_till_done()
+    assert await next_view() == {"available": False}
 
 
 async def test_running_sleep_survives_reload(

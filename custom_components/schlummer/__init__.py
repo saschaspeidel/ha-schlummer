@@ -22,6 +22,7 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
+from .frontend import async_load_card, async_serve_card
 from .manager import ChildManager
 from .services import async_setup_services
 from .settings import ChildSettings
@@ -47,6 +48,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register what exists only once, no matter how often the entry reloads."""
     async_setup_services(hass)
     async_setup_websocket_api(hass)
+    await async_serve_card(hass)
     return True
 
 
@@ -92,6 +94,7 @@ async def _async_setup_children(
     removed = await _async_find_removed_children(hass, index, current)
     await index.async_replace(current | removed)
 
+    entry.async_on_unload(async_load_card(hass))
     entry.runtime_data = SchlummerData(index=index, children=children)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
