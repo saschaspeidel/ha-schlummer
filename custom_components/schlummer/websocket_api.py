@@ -152,6 +152,7 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
             "suggested": _time(suggestion.suggested),
             "latest": _time(suggestion.latest),
             "bedtime": _time(suggestion.bedtime),
+            "basis": suggestion.basis.value,
         }
         if suggestion
         else None,

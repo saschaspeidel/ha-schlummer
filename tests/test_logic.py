@@ -11,6 +11,7 @@ from zoneinfo import ZoneInfo
 import pytest
 
 from custom_components.schlummer.logic import (
+    Basis,
     SleepError,
     age_in_months,
     awake_duration,
@@ -366,6 +367,92 @@ def test_suggest_without_naps() -> None:
     assert result.sleep_type is NIGHT
     assert result.suggested == result.bedtime == at("2 19:00")
     assert (result.earliest, result.latest) == (at("2 18:30"), at("2 19:30"))
+
+
+def usual_days(first: int, last: int) -> list[SleepPhase]:
+    """Return days with one nap from 12:00 to 13:30 and the night from 20:30."""
+    phases: list[SleepPhase] = []
+    for day in range(first, last + 1):
+        phases.append(phase(at(f"{day} 12:00"), at(f"{day} 13:30")))
+        phases.append(phase(at(f"{day} 20:30"), at(f"{day + 1} 07:00"), NIGHT))
+    return phases
+
+
+def test_suggest_learns_from_the_last_days() -> None:
+    """Nap and night have their own usual times, far from the guide values."""
+    days = usual_days(1, 6)
+    morning = suggest(days, SETTINGS, TZ, at("7 08:00"))
+    assert morning is not None
+    assert (morning.sleep_type, morning.basis) == (NAP, Basis.HABITS)
+    assert morning.suggested == at("7 12:00")
+    # Every day is the same, so only the margin remains
+    assert (morning.earliest, morning.latest) == (at("7 11:45"), at("7 12:15"))
+    assert morning.bedtime == at("7 20:30")
+
+    # A nap that is an hour late moves the bedtime by half an hour
+    late_nap = phase(at("7 13:00"), at("7 14:30"))
+    evening = suggest([*days, late_nap], SETTINGS, TZ, at("7 15:00"))
+    assert evening is not None
+    assert (evening.sleep_type, evening.basis) == (NIGHT, Basis.HABITS)
+    assert evening.suggested == evening.bedtime == at("7 21:00")
+
+
+def test_suggest_ignores_what_says_nothing_about_habits() -> None:
+    """Short breaks and time awake at night do not count."""
+    days = usual_days(1, 6)
+    split = [
+        item
+        for day in range(1, 7)
+        for item in (
+            phase(at(f"{day} 12:00"), at(f"{day} 12:40")),
+            phase(at(f"{day} 12:50"), at(f"{day} 13:30")),
+            phase(at(f"{day} 20:30"), at(f"{day + 1} 02:00"), NIGHT),
+            phase(at(f"{day + 1} 03:00"), at(f"{day + 1} 07:00"), NIGHT),
+        )
+    ]
+    for hour, last in ((8, []), (15, [phase(at("7 12:00"), at("7 13:30"))])):
+        now = at(f"7 {hour:02}:00")
+        expected = suggest([*days, *last], SETTINGS, TZ, now)
+        result = suggest([*split, *last], SETTINGS, TZ, now)
+        assert expected is not None
+        assert result is not None
+        assert result.basis is Basis.HABITS
+        assert (result.sleep_type, result.suggested) == (
+            expected.sleep_type,
+            expected.suggested,
+        )
+
+
+def test_suggest_uses_guide_values_without_habits() -> None:
+    """Too few days, old days and an own wake window lead to no learning."""
+    own = ChildSettings(
+        birth_date=date(2026, 3, 1),
+        wake_window=WakeWindow(minimum=minutes(60), maximum=minutes(80)),
+    )
+    last_night = phase(at("27 20:30"), at("28 07:00"), NIGHT)
+    for phases, settings, now, basis, expected in (
+        (usual_days(1, 5), SETTINGS, "6 08:00", Basis.AGE, "6 10:30"),
+        ([*usual_days(1, 10), last_night], SETTINGS, "28 08:00", Basis.AGE, "28 10:30"),
+        (usual_days(1, 6), own, "7 07:30", Basis.OWN, "7 08:10"),
+    ):
+        result = suggest(phases, settings, TZ, at(now))
+        assert result is not None
+        assert (result.basis, result.suggested) == (basis, at(expected))
+
+
+def test_suggest_learns_the_bedtime_without_naps() -> None:
+    """Without naps, only the days without a nap count."""
+    settings = ChildSettings(birth_date=date(2022, 3, 1), no_naps=True)
+    nights = [item for item in usual_days(1, 6) if item.sleep_type is NIGHT]
+    result = suggest(nights, settings, TZ, at("7 08:00"))
+    assert result is not None
+    assert (result.sleep_type, result.basis) == (NIGHT, Basis.HABITS)
+    assert result.suggested == result.bedtime == at("7 20:30")
+
+    # After giving up naps, the start of the night applies at first
+    changed = suggest(usual_days(1, 6), settings, TZ, at("7 08:00"))
+    assert changed is not None
+    assert changed.suggested == at("7 19:00")
 
 
 def test_no_suggestion() -> None:

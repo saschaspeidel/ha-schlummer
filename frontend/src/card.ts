@@ -726,7 +726,7 @@ export class SchlummerCard extends LitElement {
               : nothing
           }
         </p>
-        <p class="secondary small">${t("guidance")}</p>
+        <p class="secondary small">${t(`basis_${suggestion.basis}`)}</p>
       </section>
     `;
   }

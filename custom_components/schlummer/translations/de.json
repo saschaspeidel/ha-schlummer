@@ -54,7 +54,7 @@
         },
         "sleep": {
           "title": "Schlaf",
-          "description": "Lass beide Felder für das Wachfenster leer, um die Richtwerte für das Alter des Kindes zu verwenden.",
+          "description": "Lass beide Felder für das Wachfenster leer, damit Schlummer aus den letzten 14 Tagen lernt. Bis genug Schlaf erfasst ist, gelten Richtwerte für das Alter des Kindes. Eigene Werte gelten immer, vor Nickerchen und vor der Nacht.",
           "data": {
             "night_start": "Nacht beginnt um",
             "night_end": "Nacht endet um",
@@ -314,6 +314,14 @@
           },
           "latest": {
             "name": "Spätestens"
+          },
+          "basis": {
+            "name": "Grundlage",
+            "state": {
+              "habits": "Letzte 14 Tage",
+              "own": "Eigenes Wachfenster",
+              "age": "Richtwerte für das Alter"
+            }
           }
         }
       },
