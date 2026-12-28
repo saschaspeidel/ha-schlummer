@@ -45,6 +45,8 @@ def _child(manager: ChildManager) -> dict[str, Any]:
         "sound": settings.sound is not None,
         "sound_playing": manager.sound.session is not None,
         "sound_error": manager.sound.error,
+        "sex_set": settings.sex is not None,
+        "measurements": len(manager.records.measurements),
         "phases": len(phases),
         "recent_phases": [_phase(phase) for phase in phases[-RECENT_PHASES:]],
     }

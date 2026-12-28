@@ -307,12 +307,20 @@ def full_months(since: date, until: date) -> int:
     return max(months, 0)
 
 
+def is_preterm(settings: ChildSettings) -> bool:
+    """Return if the age needs a correction."""
+    return (
+        settings.due_date is not None
+        and settings.due_date - settings.birth_date > PRETERM_LIMIT
+    )
+
+
 def age_in_months(settings: ChildSettings, today: date) -> int:
     """Return the age, corrected for children born preterm."""
     age = full_months(settings.birth_date, today)
     if (
         settings.due_date is not None
-        and settings.due_date - settings.birth_date > PRETERM_LIMIT
+        and is_preterm(settings)
         and age < CORRECTED_AGE_MONTHS
     ):
         return full_months(settings.due_date, today)

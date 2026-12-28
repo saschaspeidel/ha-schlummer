@@ -25,6 +25,7 @@ from .const import (
     CONF_NOTIFY_QUIET_END,
     CONF_NOTIFY_QUIET_START,
     CONF_NOTIFY_RECIPIENTS,
+    CONF_SEX,
     CONF_SOUND_AUTOMATIC,
     CONF_SOUND_FADE_MINUTES,
     CONF_SOUND_LIGHT,
@@ -145,6 +146,8 @@ class ChildSettings:
 
     birth_date: date
     due_date: date | None = None
+    # Only used for the percentiles
+    sex: str | None = None
     night_start: time = time(19)
     night_end: time = time(7)
     # None uses the guide values for the age of the child
@@ -169,6 +172,7 @@ class ChildSettings:
         return cls(
             birth_date=date.fromisoformat(config[CONF_BIRTH_DATE]),
             due_date=date.fromisoformat(due_date) if due_date else None,
+            sex=config.get(CONF_SEX),
             night_start=time.fromisoformat(config[CONF_NIGHT_START]),
             night_end=time.fromisoformat(config[CONF_NIGHT_END]),
             wake_window=wake_window,

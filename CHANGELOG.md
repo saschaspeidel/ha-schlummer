@@ -23,3 +23,5 @@ All notable changes are listed here. The format follows
 - Message before the child gets tired, with lead time, quiet hours and a button in the
   companion app, and the event `schlummer_tired` for automations
 - Sound to fall asleep with a timer, fading and a maximum volume
+- Weight and height with sensors, actions and a chart with the percentiles of the WHO
+- Export of sleep and measurements as CSV, as a download in the card and as an action

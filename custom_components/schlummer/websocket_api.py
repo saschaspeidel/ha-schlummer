@@ -23,9 +23,10 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .frontend import CARD_VERSION
+from .growth import CURVES, MeasurementKind
 from .logic import DaySummary, NightSummary, day_of
 from .manager import ChildManager
-from .models import SleepPhase
+from .models import Measurement, SleepPhase
 from .services import async_get_manager
 from .sounds import SoundPlayer
 
@@ -39,6 +40,7 @@ def async_setup_websocket_api(hass: HomeAssistant) -> None:
     """Register the commands."""
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_history)
+    websocket_api.async_register_command(hass, ws_growth_curves)
 
 
 def _seconds(duration: timedelta | None) -> int | None:
@@ -116,6 +118,19 @@ def _sound(sound: SoundPlayer) -> dict[str, Any] | None:
     }
 
 
+def _measurement(manager: ChildManager, item: Measurement) -> dict[str, Any]:
+    """Return a measurement with its percentiles."""
+
+    def percentile(kind: MeasurementKind, value: float | None) -> float | None:
+        return None if value is None else manager.percentile(kind, item.day, value)
+
+    return {
+        **item.as_dict(),
+        "weight_percentile": percentile(MeasurementKind.WEIGHT, item.weight),
+        "height_percentile": percentile(MeasurementKind.HEIGHT, item.height),
+    }
+
+
 def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
     """Return everything the card shows without further requests."""
     overview = manager.overview
@@ -147,6 +162,13 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
             for item in settings.caregivers
         ],
         "preselected_caregiver": manager.async_preselected_caregiver(user_id),
+        "birth_date": settings.birth_date.isoformat(),
+        # Without the sex, there are no percentiles
+        "percentiles": settings.sex is not None,
+        # A few per month at most, so all of them fit into the live view
+        "measurements": [
+            _measurement(manager, item) for item in manager.records.measurements
+        ],
         **_period(manager, today - timedelta(days=LIVE_DAYS - 1), today),
     }
 
@@ -243,3 +265,36 @@ def ws_history(
         connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, str(err))
         return
     connection.send_result(msg["id"], _period(manager, first, last))
+
+
+@websocket_api.websocket_command(
+    {
+        probatio.Required("type"): "schlummer/growth_curves",
+        probatio.Required("device_id"): str,
+    }
+)
+@callback
+def ws_growth_curves(
+    hass: HomeAssistant,
+    connection: websocket_api.ActiveConnection,
+    msg: dict[str, Any],
+) -> None:
+    """Send the lines of the WHO percentiles from birth until today."""
+    try:
+        manager = async_get_manager(hass, msg["device_id"])
+    except HomeAssistantError as err:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, str(err))
+        return
+    today = dt_util.now().date()
+    connection.send_result(
+        msg["id"],
+        {
+            "percentiles": CURVES,
+            **{
+                kind.value: manager.growth_reference.curves(
+                    kind, manager.settings, today
+                )
+                for kind in MeasurementKind
+            },
+        },
+    )

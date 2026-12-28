@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 from typing import Any, Self
 
@@ -141,6 +141,50 @@ class SleepPhase:
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
+class Measurement:
+    """Weight in kilograms and height in centimeters of one day.
+
+    At least one of them is set. There is only one measurement per day.
+    """
+
+    measurement_id: str
+    day: date
+    weight: float | None = None
+    height: float | None = None
+    created_by: str | None = None
+    changed_by: str | None = None
+    changed_at: datetime
+    revision: int = 1
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the JSON serializable form."""
+        return {
+            "id": self.measurement_id,
+            "day": self.day.isoformat(),
+            "weight": self.weight,
+            "height": self.height,
+            "created_by": self.created_by,
+            "changed_by": self.changed_by,
+            "changed_at": _to_utc_iso(self.changed_at),
+            "revision": self.revision,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Create a measurement from its JSON serializable form."""
+        return cls(
+            measurement_id=data["id"],
+            day=date.fromisoformat(data["day"]),
+            weight=data["weight"],
+            height=data["height"],
+            created_by=data["created_by"],
+            changed_by=data["changed_by"],
+            changed_at=_from_iso(data["changed_at"]),
+            revision=data["revision"],
+        )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
 class ChildRecords:
     """Everything recorded for one child.
 
@@ -148,17 +192,26 @@ class ChildRecords:
     """
 
     sleeps: tuple[SleepPhase, ...] = ()
+    measurements: tuple[Measurement, ...] = ()
 
     @property
     def is_empty(self) -> bool:
         """Return if nothing has been recorded yet."""
-        return not self.sleeps
+        return not self.sleeps and not self.measurements
 
     def as_dict(self) -> dict[str, Any]:
         """Return the JSON serializable form."""
-        return {"sleeps": [phase.as_dict() for phase in self.sleeps]}
+        return {
+            "sleeps": [phase.as_dict() for phase in self.sleeps],
+            "measurements": [item.as_dict() for item in self.measurements],
+        }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         """Create the records from their JSON serializable form."""
-        return cls(sleeps=tuple(SleepPhase.from_dict(item) for item in data["sleeps"]))
+        return cls(
+            sleeps=tuple(SleepPhase.from_dict(item) for item in data["sleeps"]),
+            measurements=tuple(
+                Measurement.from_dict(item) for item in data["measurements"]
+            ),
+        )

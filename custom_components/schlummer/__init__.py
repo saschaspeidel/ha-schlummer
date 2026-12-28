@@ -22,7 +22,9 @@ from homeassistant.helpers import (
 from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
+from .export import ExportView
 from .frontend import async_load_card, async_serve_card
+from .growth import async_get_growth_reference
 from .manager import ChildManager
 from .notifications import TiredNotifier
 from .runtime import async_get_runtime
@@ -51,6 +53,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async_setup_services(hass)
     async_setup_websocket_api(hass)
     await async_serve_card(hass)
+    hass.http.register_view(ExportView())
     return True
 
 
@@ -72,6 +75,7 @@ async def _async_setup_children(
     index = ChildIndex(hass)
     await index.async_load()
     runtime = await async_get_runtime(hass)
+    growth_reference = await async_get_growth_reference(hass)
 
     device_registry = dr.async_get(hass)
     children: dict[str, ChildManager] = {}
@@ -80,7 +84,11 @@ async def _async_setup_children(
     for subentry in entry.get_subentries_of_type(SUBENTRY_TYPE_CHILD):
         child_id = subentry.subentry_id
         children[child_id] = manager = ChildManager(
-            hass, child_id, subentry.title, ChildSettings.from_config(subentry.data)
+            hass,
+            child_id,
+            subentry.title,
+            ChildSettings.from_config(subentry.data),
+            growth_reference,
         )
         entry.async_on_unload(await manager.async_start())
         entry.async_on_unload(manager.sound.async_restore(runtime))

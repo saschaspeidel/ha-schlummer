@@ -71,6 +71,27 @@ export interface Caregiver {
   label: string;
 }
 
+export type GrowthKind = "weight" | "height";
+
+/** Weight in kilograms and height in centimeters of a day. */
+export interface Measurement {
+  id: string;
+  day: string;
+  weight: number | null;
+  height: number | null;
+  /** Null without a value, without the sex or outside of the WHO tables. */
+  weight_percentile: number | null;
+  height_percentile: number | null;
+  revision: number;
+}
+
+/** The lines of the WHO percentiles. The values have the order of the percentiles. */
+export interface GrowthCurves {
+  percentiles: number[];
+  weight: { day: string; values: number[] }[];
+  height: { day: string; values: number[] }[];
+}
+
 /** The live view, sent after every change and once a minute. */
 export interface LiveView {
   available: true;
@@ -85,6 +106,10 @@ export interface LiveView {
   interruption_minutes: number;
   caregivers: Caregiver[];
   preselected_caregiver: string | null;
+  birth_date: string;
+  /** False if the sex is not set. */
+  percentiles: boolean;
+  measurements: Measurement[];
   days: DaySummary[];
   sleeps: SleepPhase[];
 }
@@ -102,10 +127,13 @@ export interface CardConfig {
   show_suggestion?: boolean;
   show_today?: boolean;
   show_history?: boolean;
+  show_growth?: boolean;
+  show_export?: boolean;
 }
 
 /** The part of the frontend's connection the card uses. */
 export interface Connection {
+  sendMessagePromise<T>(message: Record<string, unknown>): Promise<T>;
   subscribeMessage<T>(
     callback: (message: T) => void,
     message: Record<string, unknown>,

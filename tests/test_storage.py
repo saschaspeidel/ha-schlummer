@@ -129,9 +129,29 @@ async def test_migration_runs_every_step(
 
         return step
 
-    monkeypatch.setattr(storage, "STORAGE_VERSION", 3)
-    monkeypatch.setattr(storage, "MIGRATIONS", {1: set_note("a"), 2: set_note("b")})
+    version = storage.STORAGE_VERSION
+    monkeypatch.setattr(storage, "STORAGE_VERSION", version + 2)
+    monkeypatch.setattr(
+        storage,
+        "MIGRATIONS",
+        {version: set_note("a"), version + 1: set_note("b")},
+    )
     for _ in range(2):  # The second load must not migrate again
         store = ChildStore(hass, "child-a")
         await store.async_load()
         assert store.records.sleeps[0].note == "ab"
+
+
+async def test_migration_from_version_1(
+    hass: HomeAssistant, hass_storage: dict[str, Any]
+) -> None:
+    """Records from before weight and height still load."""
+    hass_storage["schlummer.child.child-a"] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": "schlummer.child.child-a",
+        "data": {"sleeps": [make_phase().as_dict()]},
+    }
+    store = ChildStore(hass, "child-a")
+    await store.async_load()
+    assert store.records == ChildRecords(sleeps=(make_phase(),))

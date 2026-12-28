@@ -176,11 +176,12 @@ async def test_newer_records_are_not_touched(
     hass: HomeAssistant, hass_storage: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """After a downgrade the setup fails, without changing the file."""
+    newer = storage.STORAGE_VERSION + 1
     with monkeypatch.context() as patch:
-        patch.setattr(storage, "STORAGE_VERSION", 2)
+        patch.setattr(storage, "STORAGE_VERSION", newer)
         await ChildStore(hass, "child-a").async_update(add_phase(make_phase()))
     before = deepcopy(hass_storage[STORAGE_KEY])
-    assert before["version"] == 2
+    assert before["version"] == newer
 
     entry = MockConfigEntry(domain=DOMAIN)
     entry.add_to_hass(hass)

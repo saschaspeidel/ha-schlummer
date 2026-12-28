@@ -79,6 +79,29 @@ const en = {
   loadNew: "Load new values",
   invalidTime: "Enter a valid start.",
   invalidDuration: "Every interruption needs a time and a duration of 1 to 1440 minutes.",
+  growth: "Weight and height",
+  weight: "Weight",
+  height: "Height",
+  addMeasurement: "Add measurement",
+  editMeasurement: "Edit measurement",
+  noMeasurements: "No measurements yet",
+  allMeasurements: "All measurements ({count})",
+  day: "Day",
+  percentile: "percentile {value}",
+  weightChart: "Weight by age in months. The list below has all values.",
+  heightChart: "Height by age in months. The list below has all values.",
+  percentileHelp:
+    "By age in months, with the percentiles P3, P15, P50, P85 and P97. P50 means that half of all children are at or below this value (WHO Child Growth Standards, up to 5 years).",
+  noSex: "By age in months. For WHO percentiles, set the sex in the settings of the child.",
+  invalidMeasurement: "Enter a day and valid numbers.",
+  deleteMeasurementQuestion: "Delete this measurement for good?",
+  export: "Export as CSV",
+  exportHelp:
+    "Sleep and measurements of a period, for a spreadsheet or the pediatrician. The file contains notes and names of caregivers.",
+  firstDay: "First day",
+  lastDay: "Last day",
+  download: "Download",
+  invalidPeriod: "The last day has to be after the first day.",
   failed: "That did not work. Check the connection to Home Assistant and try again.",
   selectChild: "Select a child in the settings of this card.",
   unavailable: "Schlummer is not running, or this child does not exist anymore.",
@@ -95,6 +118,8 @@ const en = {
   configSuggestion: "Next sleep",
   configToday: "Today's values",
   configHistory: "Last 7 days",
+  configGrowth: "Weight and height",
+  configExport: "CSV export",
 };
 
 export type TextKey = keyof typeof en;
@@ -172,6 +197,30 @@ const de: Record<TextKey, string> = {
   loadNew: "Neue Werte laden",
   invalidTime: "Gib einen gültigen Beginn ein.",
   invalidDuration: "Jede Unterbrechung braucht eine Uhrzeit und eine Dauer von 1 bis 1440 Minuten.",
+  growth: "Gewicht und Größe",
+  weight: "Gewicht",
+  height: "Größe",
+  addMeasurement: "Messwert erfassen",
+  editMeasurement: "Messwert bearbeiten",
+  noMeasurements: "Noch keine Messwerte",
+  allMeasurements: "Alle Messwerte ({count})",
+  day: "Tag",
+  percentile: "Perzentil {value}",
+  weightChart: "Gewicht nach Alter in Monaten. Die Liste darunter enthält alle Werte.",
+  heightChart: "Größe nach Alter in Monaten. Die Liste darunter enthält alle Werte.",
+  percentileHelp:
+    "Nach Alter in Monaten, mit den Perzentilen P3, P15, P50, P85 und P97. P50 heißt: Die Hälfte aller Kinder liegt bei oder unter diesem Wert (WHO-Wachstumsstandards, bis 5 Jahre).",
+  noSex:
+    "Nach Alter in Monaten. Für WHO-Perzentilen gib in den Einstellungen des Kindes das Geschlecht an.",
+  invalidMeasurement: "Gib einen Tag und gültige Zahlen ein.",
+  deleteMeasurementQuestion: "Diesen Messwert endgültig löschen?",
+  export: "Als CSV exportieren",
+  exportHelp:
+    "Schlaf und Messwerte eines Zeitraums, für eine Tabellenkalkulation oder die Kinderarztpraxis. Die Datei enthält Notizen und Namen von Bezugspersonen.",
+  firstDay: "Erster Tag",
+  lastDay: "Letzter Tag",
+  download: "Herunterladen",
+  invalidPeriod: "Der letzte Tag muss nach dem ersten Tag liegen.",
   failed:
     "Das hat nicht geklappt. Prüfe die Verbindung zu Home Assistant und versuche es noch einmal.",
   selectChild: "Wähle in den Einstellungen dieser Karte ein Kind aus.",
@@ -189,6 +238,8 @@ const de: Record<TextKey, string> = {
   configSuggestion: "Nächster Schlaf",
   configToday: "Tageswerte",
   configHistory: "Letzte 7 Tage",
+  configGrowth: "Gewicht und Größe",
+  configExport: "CSV-Export",
 };
 
 export type Translate = (key: TextKey, values?: Record<string, string | number>) => string;

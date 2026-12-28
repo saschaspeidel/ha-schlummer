@@ -8,7 +8,7 @@
 import { vi } from "vitest";
 
 import { Clock } from "../src/time";
-import type { HomeAssistant, LiveView, SleepPhase, ViewEvent } from "../src/types";
+import type { HomeAssistant, LiveView, Measurement, SleepPhase, ViewEvent } from "../src/types";
 
 export const config = { time_zone: "Europe/Berlin" };
 export const locale = { language: "en", time_format: "24" as const };
@@ -31,6 +31,19 @@ export function makePhase(changes: Partial<SleepPhase> = {}): SleepPhase {
   };
 }
 
+export function makeMeasurement(changes: Partial<Measurement> = {}): Measurement {
+  return {
+    id: "m1",
+    day: "2026-09-01",
+    weight: 7.3,
+    height: 65.7,
+    weight_percentile: 50,
+    height_percentile: 48,
+    revision: 1,
+    ...changes,
+  };
+}
+
 export function makeView(changes: Partial<LiveView> = {}): LiveView {
   return {
     available: true,
@@ -47,6 +60,9 @@ export function makeView(changes: Partial<LiveView> = {}): LiveView {
       { id: "c2", label: "Oma" },
     ],
     preselected_caregiver: "c1",
+    birth_date: "2026-03-01",
+    percentiles: true,
+    measurements: [],
     days: [{ day: "2026-12-02", night: null, naps: 1, nap_sleep: 5420, awake: null }],
     sleeps: [makePhase()],
     ...changes,
@@ -63,8 +79,12 @@ export function makeHass(language = "en") {
     listeners.push(listener);
     return Promise.resolve(unsubscribe);
   });
+  const sendMessagePromise = vi.fn<(message: Record<string, unknown>) => Promise<unknown>>(() =>
+    Promise.resolve(null),
+  );
   const hass = {
     connection: {
+      sendMessagePromise,
       subscribeMessage,
       addEventListener: (_: string, listener: () => void) => ready.add(listener),
       removeEventListener: (_: string, listener: () => void) => ready.delete(listener),
@@ -85,6 +105,7 @@ export function makeHass(language = "en") {
   return {
     hass,
     callService,
+    sendMessagePromise,
     subscribeMessage,
     unsubscribe,
     send: (view: ViewEvent) => listeners.at(-1)?.(view),

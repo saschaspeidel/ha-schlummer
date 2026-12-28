@@ -15,7 +15,7 @@ from homeassistant.components.sensor import (
     SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfTime
+from homeassistant.const import PERCENTAGE, UnitOfLength, UnitOfMass, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.typing import StateType
@@ -23,6 +23,7 @@ from homeassistant.util import dt as dt_util
 
 from . import SchlummerConfigEntry
 from .entity import SchlummerEntity
+from .growth import MeasurementKind
 from .manager import Overview
 from .models import SleepType
 
@@ -156,6 +157,72 @@ SENSORS: Final = (
 )
 
 
+def _measured_on(kind: MeasurementKind) -> Callable[[Overview], dict[str, Any] | None]:
+    """Return a function that tells when the value was measured."""
+
+    def attributes(overview: Overview) -> dict[str, Any] | None:
+        growth = overview.growth.get(kind)
+        return {"measured_on": growth.day} if growth else None
+
+    return attributes
+
+
+def _growth_sensor(
+    kind: MeasurementKind, device_class: SensorDeviceClass, unit: str, precision: int
+) -> SchlummerSensorDescription:
+    """Describe a sensor for a measurement."""
+
+    def value(overview: Overview) -> float | None:
+        growth = overview.growth.get(kind)
+        return growth.value if growth else None
+
+    return SchlummerSensorDescription(
+        key=kind.value,
+        translation_key=kind.value,
+        device_class=device_class,
+        native_unit_of_measurement=unit,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=precision,
+        value=value,
+        attributes=_measured_on(kind),
+    )
+
+
+def _percentile_sensor(kind: MeasurementKind) -> SchlummerSensorDescription:
+    """Describe a sensor for the percentile of a measurement."""
+
+    def value(overview: Overview) -> float | None:
+        growth = overview.growth.get(kind)
+        if growth is None or growth.percentile is None:
+            return None
+        return round(growth.percentile, 1)
+
+    return SchlummerSensorDescription(
+        key=f"{kind.value}_percentile",
+        translation_key=f"{kind.value}_percentile",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        suggested_display_precision=0,
+        value=value,
+        attributes=_measured_on(kind),
+    )
+
+
+GROWTH_SENSORS: Final = (
+    _growth_sensor(
+        MeasurementKind.WEIGHT, SensorDeviceClass.WEIGHT, UnitOfMass.KILOGRAMS, 2
+    ),
+    _growth_sensor(
+        MeasurementKind.HEIGHT, SensorDeviceClass.DISTANCE, UnitOfLength.CENTIMETERS, 1
+    ),
+)
+# Only for children whose sex is known
+PERCENTILE_SENSORS: Final = (
+    _percentile_sensor(MeasurementKind.WEIGHT),
+    _percentile_sensor(MeasurementKind.HEIGHT),
+)
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: SchlummerConfigEntry,
@@ -163,8 +230,11 @@ async def async_setup_entry(
 ) -> None:
     """Add the sensors of every child."""
     for child_id, manager in entry.runtime_data.children.items():
+        descriptions = [*SENSORS, *GROWTH_SENSORS]
+        if manager.settings.sex is not None:
+            descriptions += PERCENTILE_SENSORS
         async_add_entities(
-            (SchlummerSensor(manager, description) for description in SENSORS),
+            (SchlummerSensor(manager, description) for description in descriptions),
             config_subentry_id=child_id,
         )
 

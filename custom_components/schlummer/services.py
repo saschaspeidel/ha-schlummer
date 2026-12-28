@@ -5,7 +5,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
 from collections.abc import Awaitable, Callable
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Final
 import uuid
 
@@ -24,22 +24,29 @@ from homeassistant.helpers import config_validation as cv, device_registry as dr
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .manager import UNSET, ChildManager, PhaseChanges
-from .models import Interruption, SleepLocation, SleepPhase, SleepType
+from .export import async_export, export_filename
+from .manager import UNSET, ChildManager, MeasurementChanges, PhaseChanges
+from .models import Interruption, Measurement, SleepLocation, SleepPhase, SleepType
 
 ATTR_AT: Final = "at"
 ATTR_CAREGIVER: Final = "caregiver"
+ATTR_DAY: Final = "day"
 ATTR_DURATION: Final = "duration"
 ATTR_END: Final = "end"
+ATTR_FIRST: Final = "first"
+ATTR_HEIGHT: Final = "height"
 ATTR_ID: Final = "id"
 ATTR_INTERRUPTION_ID: Final = "interruption_id"
 ATTR_INTERRUPTIONS: Final = "interruptions"
+ATTR_LAST: Final = "last"
 ATTR_LOCATION: Final = "location"
+ATTR_MEASUREMENT_ID: Final = "measurement_id"
 ATTR_NOTE: Final = "note"
 ATTR_REVISION: Final = "revision"
 ATTR_SLEEP_ID: Final = "sleep_id"
 ATTR_START: Final = "start"
 ATTR_TYPE: Final = "type"
+ATTR_WEIGHT: Final = "weight"
 
 MAX_NOTE_LENGTH: Final = 1000
 
@@ -88,6 +95,17 @@ _DETAILS: Final = {
 
 _EXISTING: Final = {
     probatio.Required(ATTR_SLEEP_ID): cv.string,
+    probatio.Optional(ATTR_REVISION): cv.positive_int,
+}
+
+_MEASUREMENT: Final = {
+    probatio.Optional(ATTR_DAY): cv.date,
+    probatio.Optional(ATTR_WEIGHT): _empty_to_none(probatio.Coerce(float)),
+    probatio.Optional(ATTR_HEIGHT): _empty_to_none(probatio.Coerce(float)),
+}
+
+_EXISTING_MEASUREMENT: Final = {
+    probatio.Required(ATTR_MEASUREMENT_ID): cv.string,
     probatio.Optional(ATTR_REVISION): cv.positive_int,
 }
 
@@ -160,6 +178,39 @@ async def _delete_sleep(manager: ChildManager, call: ServiceCall) -> SleepPhase:
     )
 
 
+def _measurement_changes(data: dict[str, Any]) -> MeasurementChanges:
+    """Translate the fields of an action to the values of a measurement."""
+    changes: MeasurementChanges = {}
+    if ATTR_DAY in data:
+        changes["day"] = data[ATTR_DAY]
+    if ATTR_WEIGHT in data:
+        changes["weight"] = data[ATTR_WEIGHT]
+    if ATTR_HEIGHT in data:
+        changes["height"] = data[ATTR_HEIGHT]
+    return changes
+
+
+async def _create_measurement(manager: ChildManager, call: ServiceCall) -> Measurement:
+    return await manager.async_create_measurement(
+        call.context.user_id, **_measurement_changes(call.data)
+    )
+
+
+async def _update_measurement(manager: ChildManager, call: ServiceCall) -> Measurement:
+    return await manager.async_update_measurement(
+        call.context.user_id,
+        call.data[ATTR_MEASUREMENT_ID],
+        call.data.get(ATTR_REVISION),
+        **_measurement_changes(call.data),
+    )
+
+
+async def _delete_measurement(manager: ChildManager, call: ServiceCall) -> Measurement:
+    return await manager.async_delete_measurement(
+        call.data[ATTR_MEASUREMENT_ID], call.data.get(ATTR_REVISION)
+    )
+
+
 async def _start_sound(manager: ChildManager, call: ServiceCall) -> None:
     await manager.sound.async_start(call.data.get(ATTR_DURATION))
 
@@ -168,7 +219,9 @@ async def _stop_sound(manager: ChildManager, _call: ServiceCall) -> None:
     await manager.sound.async_stop()
 
 
-type _Handler = Callable[[ChildManager, ServiceCall], Awaitable[SleepPhase]]
+type _Handler = Callable[
+    [ChildManager, ServiceCall], Awaitable[SleepPhase | Measurement]
+]
 type _SoundHandler = Callable[[ChildManager, ServiceCall], Awaitable[None]]
 
 # Name -> handler and fields besides the device
@@ -195,6 +248,12 @@ ACTIONS: Final[dict[str, tuple[_Handler, dict[Any, Any]]]] = {
         {**_EXISTING, probatio.Optional(ATTR_START): _point_in_time, **_DETAILS},
     ),
     "delete_sleep": (_delete_sleep, _EXISTING),
+    "create_measurement": (_create_measurement, _MEASUREMENT),
+    "update_measurement": (
+        _update_measurement,
+        {**_EXISTING_MEASUREMENT, **_MEASUREMENT},
+    ),
+    "delete_measurement": (_delete_measurement, _EXISTING_MEASUREMENT),
 }
 
 SOUND_ACTIONS: Final[dict[str, tuple[_SoundHandler, dict[Any, Any]]]] = {
@@ -249,3 +308,31 @@ def async_setup_services(hass: HomeAssistant) -> None:
         register(name, handler, fields)
     for name, (sound_handler, fields) in SOUND_ACTIONS.items():
         register_sound(name, sound_handler, fields)
+
+    async def export_csv(call: ServiceCall) -> ServiceResponse:
+        """Return the export. What happens with it is up to the automation."""
+        manager = async_get_manager(hass, call.data[ATTR_DEVICE_ID])
+        first: date = call.data[ATTR_FIRST]
+        last: date = call.data.get(ATTR_LAST, dt_util.now().date())
+        if last < first:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="invalid_period"
+            )
+        return {
+            "filename": export_filename(manager, first, last),
+            "content": await async_export(hass, manager, first, last),
+        }
+
+    hass.services.async_register(
+        DOMAIN,
+        "export_csv",
+        export_csv,
+        schema=probatio.Schema(
+            {
+                **_CHILD,
+                probatio.Required(ATTR_FIRST): cv.date,
+                probatio.Optional(ATTR_LAST): cv.date,
+            }
+        ),
+        supports_response=SupportsResponse.ONLY,
+    )

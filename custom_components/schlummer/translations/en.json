@@ -228,6 +228,27 @@
     },
     "sound_failed": {
       "message": "The media player did not start the sound."
+    },
+    "before_birth": {
+      "message": "The day is before the birth of the child."
+    },
+    "measurement_empty": {
+      "message": "Enter a weight, a height or both."
+    },
+    "weight_implausible": {
+      "message": "The weight has to be between 0.3 and 150 kg."
+    },
+    "height_implausible": {
+      "message": "The height has to be between 20 and 220 cm."
+    },
+    "measurement_exists": {
+      "message": "There is already a measurement for this day. Edit that one instead."
+    },
+    "unknown_measurement": {
+      "message": "This measurement does not exist anymore."
+    },
+    "invalid_period": {
+      "message": "The last day has to be after the first day."
     }
   },
   "entity": {
@@ -304,6 +325,38 @@
       },
       "last_caregiver": {
         "name": "Last put to bed by"
+      },
+      "weight": {
+        "name": "Weight",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Measured on"
+          }
+        }
+      },
+      "height": {
+        "name": "Height",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Measured on"
+          }
+        }
+      },
+      "weight_percentile": {
+        "name": "Weight percentile",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Measured on"
+          }
+        }
+      },
+      "height_percentile": {
+        "name": "Height percentile",
+        "state_attributes": {
+          "measured_on": {
+            "name": "Measured on"
+          }
+        }
       }
     }
   },
@@ -483,6 +536,94 @@
         "device_id": {
           "name": "Child",
           "description": "The device of the child."
+        }
+      }
+    },
+    "create_measurement": {
+      "name": "Add measurement",
+      "description": "Records weight, height or both for one day.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "day": {
+          "name": "Day",
+          "description": "Day of the measurement. Today, if not specified."
+        },
+        "weight": {
+          "name": "Weight",
+          "description": "Weight in kilograms."
+        },
+        "height": {
+          "name": "Height",
+          "description": "Height in centimeters."
+        }
+      }
+    },
+    "update_measurement": {
+      "name": "Change measurement",
+      "description": "Changes a recorded measurement. Fields that are not specified stay as they are.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "measurement_id": {
+          "name": "Measurement ID",
+          "description": "ID of the measurement from the response of another action."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "If set, the action fails if the entry has been changed since this revision."
+        },
+        "day": {
+          "name": "Day",
+          "description": "Day of the measurement."
+        },
+        "weight": {
+          "name": "Weight",
+          "description": "Weight in kilograms."
+        },
+        "height": {
+          "name": "Height",
+          "description": "Height in centimeters."
+        }
+      }
+    },
+    "delete_measurement": {
+      "name": "Delete measurement",
+      "description": "Deletes a recorded measurement for good.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "measurement_id": {
+          "name": "Measurement ID",
+          "description": "ID of the measurement from the response of another action."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "If set, the action fails if the entry has been changed since this revision."
+        }
+      }
+    },
+    "export_csv": {
+      "name": "Export as CSV",
+      "description": "Returns the sleep phases and measurements of a period as CSV text. No file is created.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "first": {
+          "name": "First day",
+          "description": "Start of the period."
+        },
+        "last": {
+          "name": "Last day",
+          "description": "End of the period. Today, if not specified."
         }
       }
     }

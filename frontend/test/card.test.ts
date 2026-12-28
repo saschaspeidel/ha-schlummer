@@ -6,9 +6,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SchlummerCard } from "../src/card";
-import type { SleepDialog } from "../src/dialog";
+import type { SleepDialog } from "../src/sleep-dialog";
 import type { CardConfig, SleepPhase } from "../src/types";
-import { makeHass, makePhase, makeView } from "./helpers";
+import { makeHass, makeMeasurement, makePhase, makeView } from "./helpers";
 
 const NOW = new Date("2026-12-02T12:00:00Z");
 
@@ -316,6 +316,160 @@ describe("dialog", () => {
     mock.send(makeView({ sleeps: [] }));
     await settle();
     expect(text(dialog().shadowRoot)).toContain("Somebody else deleted this entry");
+  });
+});
+
+describe("weight and height", () => {
+  const curves = {
+    percentiles: [3, 15, 50, 85, 97],
+    weight: [
+      { day: "2026-03-01", values: [2.4, 2.8, 3.2, 3.7, 4.2] },
+      { day: "2026-12-02", values: [6.6, 7.3, 8.2, 9.3, 10.4] },
+    ],
+    height: [],
+  };
+  const inside = async (tag: string): Promise<ShadowRoot> => {
+    const element = card.shadowRoot?.querySelector<SleepDialog>(tag);
+    if (!element?.shadowRoot) throw new Error(`No ${tag}`);
+    await element.updateComplete;
+    return element.shadowRoot;
+  };
+  const input = (root: ShadowRoot, name: string, value: string): void => {
+    const field = root.querySelector<HTMLInputElement>(`[name=${name}]`);
+    if (!field) throw new Error(`No field ${name}`);
+    field.value = value;
+    field.dispatchEvent(new Event("input"));
+    field.dispatchEvent(new Event("change"));
+  };
+  const measurements = [
+    makeMeasurement(),
+    makeMeasurement({
+      id: "m2",
+      day: "2026-12-01",
+      weight: 8.25,
+      height: null,
+      weight_percentile: 0.4,
+      height_percentile: null,
+    }),
+  ];
+  const showGrowth = async (changes = {}, language = "en"): Promise<ShadowRoot> => {
+    await show({}, language);
+    mock.sendMessagePromise.mockResolvedValue(curves);
+    mock.send(makeView({ measurements, ...changes }));
+    await settle();
+    return inside("schlummer-growth");
+  };
+
+  it("shows the latest value of each kind with its percentile", async () => {
+    const root = await showGrowth({}, "de");
+    expect(text(root)).toContain("8,25 kg Perzentil < 1 01.12.2026");
+    expect(root.querySelectorAll(".curve")).toHaveLength(5);
+    expect(root.querySelectorAll("circle")).toHaveLength(2);
+    button("Größe", root.querySelector(".chips")).click();
+    await inside("schlummer-growth");
+    expect(text(root)).toContain("65,7 cm Perzentil 48 01.09.2026");
+    expect(root.querySelectorAll("circle")).toHaveLength(1);
+  });
+
+  it("requests the lines once a day, and again after a failure", async () => {
+    await show();
+    mock.sendMessagePromise.mockRejectedValueOnce(new Error("Connection lost"));
+    for (let count = 0; count < 4; count += 1) {
+      mock.send(makeView({ measurements }));
+      await settle();
+    }
+    expect(mock.sendMessagePromise).toHaveBeenCalledTimes(2);
+    mock.send({ available: false });
+    mock.send(makeView({ measurements }));
+    expect(mock.sendMessagePromise).toHaveBeenCalledTimes(3);
+  });
+
+  it("shows no percentiles without the sex", async () => {
+    const root = await showGrowth({
+      percentiles: false,
+      measurements: [makeMeasurement({ weight_percentile: null, height_percentile: null })],
+    });
+    expect(mock.sendMessagePromise).not.toHaveBeenCalled();
+    expect(root.querySelectorAll(".curve")).toHaveLength(0);
+    expect(text(root)).toContain("set the sex");
+    expect(text(root)).not.toContain("percentile 5");
+  });
+
+  it("adds a measurement for today", async () => {
+    const root = await showGrowth({ measurements: [] });
+    expect(text(root)).toContain("No measurements yet");
+    button("Add measurement", root).click();
+    await settle();
+    const dialog = await inside("schlummer-measurement-dialog");
+    input(dialog, "weight", "8.4");
+    button("Save", dialog).click();
+    await settle();
+    expect(mock.callService.mock.calls[0]?.slice(1, 3)).toEqual([
+      "create_measurement",
+      { device_id: "d1", day: "2026-12-02", weight: 8.4, height: null },
+    ]);
+  });
+
+  it("changes and deletes a measurement", async () => {
+    const root = await showGrowth();
+    button("All measurements (2)", root).click();
+    await inside("schlummer-growth");
+    button("Edit: Sep 1, 2026", root).click();
+    await settle();
+    const dialog = await inside("schlummer-measurement-dialog");
+    input(dialog, "height", "66");
+    button("Save", dialog).click();
+    await settle();
+    expect(mock.callService.mock.calls[0]?.slice(1, 3)).toEqual([
+      "update_measurement",
+      {
+        device_id: "d1",
+        measurement_id: "m1",
+        revision: 1,
+        day: "2026-09-01",
+        weight: 7.3,
+        height: 66,
+      },
+    ]);
+    button("Edit: Sep 1, 2026", root).click();
+    await settle();
+    await inside("schlummer-measurement-dialog");
+    button("Delete", dialog).click();
+    await inside("schlummer-measurement-dialog");
+    expect(text(dialog)).toContain("Delete this measurement for good?");
+    button("Delete", dialog).click();
+    expect(mock.callService.mock.calls[1]?.slice(1, 3)).toEqual([
+      "delete_measurement",
+      { device_id: "d1", measurement_id: "m1", revision: 1 },
+    ]);
+  });
+
+  it("downloads the export with a signed link", async () => {
+    await showGrowth();
+    button("Export as CSV").click();
+    const dialog = await inside("schlummer-export-dialog");
+    input(dialog, "first", "2026-12-03");
+    button("Download", dialog).click();
+    await inside("schlummer-export-dialog");
+    expect(text(dialog)).toContain("last day has to be after");
+
+    input(dialog, "first", "2026-11-01");
+    mock.sendMessagePromise.mockResolvedValue({ path: "/api/signed" });
+    const links: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      links.push(this.getAttribute("href") ?? "");
+    });
+    button("Download", dialog).click();
+    await settle();
+    click.mockRestore();
+    expect(mock.sendMessagePromise).toHaveBeenLastCalledWith({
+      type: "auth/sign_path",
+      path: "/api/schlummer/export/d1?first=2026-11-01&last=2026-12-02",
+      expires: 30,
+    });
+    expect(links).toEqual(["/api/signed"]);
   });
 });
 
