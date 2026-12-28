@@ -52,6 +52,24 @@ describe("timeline", () => {
     expect(segment?.to).toBe(0.5);
   });
 
+  it("keeps sleep that starts and ends in the same minute", () => {
+    const phase = makePhase({
+      start: "2026-12-02T11:00:01+00:00",
+      end: "2026-12-02T11:00:08+00:00",
+    });
+    expect(segmentsOfDay([phase], "2026-12-02", clock, 0)).toMatchObject([{ from: 0.5, to: 0.5 }]);
+    expect(segmentsOfDay([phase], "2026-12-03", clock, 0)).toEqual([]);
+  });
+
+  it("keeps sleep that seems to end before its start when the clocks are set back", () => {
+    const phase = makePhase({
+      start: "2026-10-25T00:50:00+00:00",
+      end: "2026-10-25T01:10:00+00:00",
+    });
+    const [segment] = segmentsOfDay([phase], "2026-10-25", clock, 0);
+    expect(segment?.to).toBe(segment?.from);
+  });
+
   it("subtracts interruptions", () => {
     expect(netSeconds(night, 0)).toBe(12 * 3600 - 1200);
   });

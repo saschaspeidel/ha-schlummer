@@ -45,6 +45,10 @@ export function segmentsOfDay(
     if (startDay > day || endDay < day) return null;
     const from = startDay < day ? 0 : shareOfDay(localStart);
     const to = endDay > day ? 1 : shareOfDay(localEnd);
+    // The clock shows whole minutes, so a short sleep can end in the minute of its start.
+    // It has no length then, but stays in the list, where it can be changed and deleted.
+    // The same goes for an end that seems to be earlier when the clocks are set back.
+    if (startDay === day) return { from, to: Math.max(from, to) };
     return to > from ? { from, to } : null;
   };
 
