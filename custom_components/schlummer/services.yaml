@@ -1,0 +1,96 @@
+# Author: Sascha Speidel
+# Created: 2026-12-28
+# SPDX-License-Identifier: GPL-3.0-only
+
+start_sleep:
+  fields:
+    device_id: &device
+      required: true
+      selector:
+        device:
+          integration: schlummer
+    caregiver: &caregiver
+      example: Oma
+      selector:
+        text:
+
+add_interruption:
+  fields:
+    device_id: *device
+    duration:
+      selector:
+        number:
+          min: 1
+          max: 1440
+          mode: box
+          unit_of_measurement: min
+
+undo_interruption:
+  fields:
+    device_id: *device
+    interruption_id:
+      selector:
+        text:
+
+end_sleep:
+  fields:
+    device_id: *device
+
+create_sleep:
+  fields:
+    device_id: *device
+    start:
+      required: true
+      selector:
+        datetime:
+    end: &end
+      selector:
+        datetime:
+    type: &type
+      selector:
+        select:
+          options: [nap, night]
+          translation_key: sleep_type
+    interruptions: &interruptions
+      example: '[{"at": "2026-12-01 23:15:00", "duration": 5}]'
+      selector:
+        object:
+    note: &note
+      selector:
+        text:
+          multiline: true
+    location: &location
+      selector:
+        select:
+          options: [bed, stroller, car, carrier, other]
+          translation_key: location
+    caregiver: *caregiver
+
+update_sleep:
+  fields:
+    device_id: *device
+    sleep_id: &sleep_id
+      required: true
+      selector:
+        text:
+    revision: &revision
+      selector:
+        number:
+          min: 1
+          max: 100000
+          mode: box
+    start:
+      selector:
+        datetime:
+    end: *end
+    type: *type
+    interruptions: *interruptions
+    note: *note
+    location: *location
+    caregiver: *caregiver
+
+delete_sleep:
+  fields:
+    device_id: *device
+    sleep_id: *sleep_id
+    revision: *revision

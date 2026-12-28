@@ -118,11 +118,292 @@
           "description": "Optional. Person in Home Assistant."
         }
       }
+    },
+    "sleep_type": {
+      "options": {
+        "nap": "Nap",
+        "night": "Night sleep"
+      }
+    },
+    "location": {
+      "options": {
+        "bed": "Bed",
+        "stroller": "Stroller",
+        "car": "Car",
+        "carrier": "Carrier",
+        "other": "Other"
+      }
     }
   },
   "exceptions": {
     "records_too_new": {
       "message": "The records were written by a newer version of Schlummer. Install that version again to use them."
+    },
+    "time_in_future": {
+      "message": "The time is in the future."
+    },
+    "end_before_start": {
+      "message": "The end must be after the start."
+    },
+    "interruption_without_duration": {
+      "message": "An interruption must last longer than zero minutes."
+    },
+    "interruption_outside": {
+      "message": "An interruption is outside of the sleep phase."
+    },
+    "overlap": {
+      "message": "The sleep phase overlaps with another one."
+    },
+    "not_sleeping": {
+      "message": "The child is not asleep at the moment."
+    },
+    "no_interruption": {
+      "message": "There is no interruption to undo."
+    },
+    "conflict": {
+      "message": "Somebody else has changed this entry in the meantime. Check the new values and try again."
+    },
+    "unknown_phase": {
+      "message": "This sleep phase no longer exists."
+    },
+    "unknown_caregiver": {
+      "message": "This caregiver is not set up for the child."
+    },
+    "unknown_child": {
+      "message": "This child does not exist or Schlummer is not running."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "asleep": {
+        "name": "Asleep",
+        "state": {
+          "off": "No",
+          "on": "Yes"
+        }
+      }
+    },
+    "button": {
+      "fell_asleep": {
+        "name": "Fell asleep"
+      },
+      "got_up": {
+        "name": "Got up"
+      },
+      "interruption": {
+        "name": "Interruption"
+      }
+    },
+    "sensor": {
+      "state": {
+        "name": "State",
+        "state": {
+          "awake": "Awake",
+          "nap": "Nap",
+          "night": "Night sleep"
+        }
+      },
+      "since": {
+        "name": "Awake or asleep since"
+      },
+      "next_sleep": {
+        "name": "Next suggested sleep",
+        "state_attributes": {
+          "sleep_type": {
+            "name": "Type",
+            "state": {
+              "nap": "Nap",
+              "night": "Night sleep"
+            }
+          },
+          "earliest": {
+            "name": "Earliest"
+          },
+          "latest": {
+            "name": "Latest"
+          }
+        }
+      },
+      "bedtime": {
+        "name": "Expected bedtime"
+      },
+      "today_awake": {
+        "name": "Time awake today"
+      },
+      "today_nap_sleep": {
+        "name": "Nap sleep today"
+      },
+      "today_naps": {
+        "name": "Naps today"
+      },
+      "last_night_sleep": {
+        "name": "Sleep last night"
+      },
+      "last_night_awake": {
+        "name": "Time awake last night"
+      },
+      "last_night_interruptions": {
+        "name": "Interruptions last night"
+      },
+      "last_caregiver": {
+        "name": "Last put to bed by"
+      }
+    }
+  },
+  "services": {
+    "start_sleep": {
+      "name": "Start sleep",
+      "description": "Records that the child fell asleep now. Nothing happens if it is already asleep.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "caregiver": {
+          "name": "Caregiver",
+          "description": "Name of the person who put the child to bed. Leave it out to choose the person linked to the user."
+        }
+      }
+    },
+    "add_interruption": {
+      "name": "Count interruption",
+      "description": "Counts an interruption of the running sleep. The sleep goes on.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "Duration in minutes. Without it, the default of the child applies."
+        }
+      }
+    },
+    "undo_interruption": {
+      "name": "Undo interruption",
+      "description": "Removes the last interruption of the running sleep.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "interruption_id": {
+          "name": "Interruption ID",
+          "description": "Only undo this interruption instead of the last one."
+        }
+      }
+    },
+    "end_sleep": {
+      "name": "End sleep",
+      "description": "Records that the child got up now.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        }
+      }
+    },
+    "create_sleep": {
+      "name": "Add sleep",
+      "description": "Adds a sleep phase afterwards.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the child fell asleep."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Without a type, it follows from the start and the night of the child."
+        },
+        "end": {
+          "name": "End",
+          "description": "When the child got up. Without an end, the sleep is still running."
+        },
+        "interruptions": {
+          "name": "Interruptions",
+          "description": "List of interruptions, each with a time and a duration in minutes. It replaces the existing list."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Any text, up to 1000 characters."
+        },
+        "location": {
+          "name": "Place",
+          "description": "Where the child slept."
+        },
+        "caregiver": {
+          "name": "Caregiver",
+          "description": "Name of the person who put the child to bed. An empty text clears the field."
+        }
+      }
+    },
+    "update_sleep": {
+      "name": "Change sleep",
+      "description": "Changes a recorded sleep phase. Fields that are left out stay as they are.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "sleep_id": {
+          "name": "Sleep ID",
+          "description": "ID of the sleep phase, from the response of another action."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "If set, the action fails if the entry has been changed since this revision."
+        },
+        "start": {
+          "name": "Start",
+          "description": "When the child fell asleep."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Nap or night sleep."
+        },
+        "end": {
+          "name": "End",
+          "description": "When the child got up. Without an end, the sleep is still running."
+        },
+        "interruptions": {
+          "name": "Interruptions",
+          "description": "List of interruptions, each with a time and a duration in minutes. It replaces the existing list."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Any text, up to 1000 characters."
+        },
+        "location": {
+          "name": "Place",
+          "description": "Where the child slept."
+        },
+        "caregiver": {
+          "name": "Caregiver",
+          "description": "Name of the person who put the child to bed. An empty text clears the field."
+        }
+      }
+    },
+    "delete_sleep": {
+      "name": "Delete sleep",
+      "description": "Permanently deletes a recorded sleep phase.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "sleep_id": {
+          "name": "Sleep ID",
+          "description": "ID of the sleep phase, from the response of another action."
+        },
+        "revision": {
+          "name": "Revision",
+          "description": "If set, the action fails if the entry has been changed since this revision."
+        }
+      }
     }
   }
 }

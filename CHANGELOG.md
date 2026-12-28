@@ -12,3 +12,8 @@ All notable changes are listed here. The format follows
 - Settings per child: dates, night, wake windows, caregivers
 - Versioned local storage that is part of the Home Assistant backup
 - Repair that restores or permanently deletes the records of a removed child
+- Recording of sleep phases with interruptions, place, note and caregiver
+- Suggestion for the next sleep and the expected bedtime, based on age
+- Entities and actions for every child
+- Live updates for several clients, conflict detection for simultaneous edits
+- Anonymous diagnostics

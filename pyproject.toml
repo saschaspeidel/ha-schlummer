@@ -42,6 +42,10 @@ ignore = [
   "TRY003",
 ]
 
+[tool.ruff.lint.pylint]
+max-args = 6
+max-positional-args = 6
+
 [tool.ruff.lint.isort]
 force-sort-within-sections = true
 combine-as-imports = true

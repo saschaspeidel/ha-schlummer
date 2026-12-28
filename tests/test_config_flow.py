@@ -128,7 +128,7 @@ async def test_add_child(
         "no_naps": False,
         "interruption_minutes": 5,
     }
-    assert child.subentry_id in entry.runtime_data.stores
+    assert child.subentry_id in entry.runtime_data.children
 
 
 async def test_reconfigure_clears_optional_fields(

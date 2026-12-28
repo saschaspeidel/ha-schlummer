@@ -33,7 +33,9 @@ async def remove_child_with_records(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
     """Record a sleep for child A, then remove the child."""
-    await entry.runtime_data.stores["child-a"].async_update(add_phase(make_phase()))
+    await entry.runtime_data.children["child-a"]._store.async_update(
+        add_phase(make_phase())
+    )
     hass.config_entries.async_remove_subentry(entry, "child-a")
     await hass.async_block_till_done()
 
@@ -63,11 +65,13 @@ async def test_children_do_not_share_records(
     hass: HomeAssistant, entry: MockConfigEntry
 ) -> None:
     """Records survive a reload and stay with their child."""
-    await entry.runtime_data.stores["child-a"].async_update(add_phase(make_phase()))
+    await entry.runtime_data.children["child-a"]._store.async_update(
+        add_phase(make_phase())
+    )
     assert await hass.config_entries.async_reload(entry.entry_id)
-    stores = entry.runtime_data.stores
-    assert len(stores["child-a"].records.sleeps) == 1
-    assert stores["child-b"].records.is_empty
+    children = entry.runtime_data.children
+    assert len(children["child-a"].records.sleeps) == 1
+    assert children["child-b"].records.is_empty
 
 
 async def test_rename_updates_device(
@@ -91,7 +95,7 @@ async def test_removed_child_without_records(
     """Without records there is nothing to ask."""
     hass.config_entries.async_remove_subentry(entry, "child-a")
     await hass.async_block_till_done()
-    assert list(entry.runtime_data.stores) == ["child-b"]
+    assert list(entry.runtime_data.children) == ["child-b"]
     assert list(entry.runtime_data.index.children) == ["child-b"]
     assert issue_registry.async_get_issue(DOMAIN, ISSUE_ID) is None
     devices = dr.async_entries_for_config_entry(device_registry, entry.entry_id)
@@ -119,7 +123,7 @@ async def test_restore_removed_child(
 
     assert entry.subentries["child-a"].title == "Kind A"
     assert entry.subentries["child-a"].data["birth_date"] == "2026-03-01"
-    assert len(entry.runtime_data.stores["child-a"].records.sleeps) == 1
+    assert len(entry.runtime_data.children["child-a"].records.sleeps) == 1
     assert issue_registry.async_get_issue(DOMAIN, ISSUE_ID) is None
 
     # An outdated delete dialog in a second window must not do any harm
@@ -154,7 +158,9 @@ async def test_records_survive_removing_the_integration(
     issue_registry: ir.IssueRegistry,
 ) -> None:
     """A new setup offers the records of the old one."""
-    await entry.runtime_data.stores["child-a"].async_update(add_phase(make_phase()))
+    await entry.runtime_data.children["child-a"]._store.async_update(
+        add_phase(make_phase())
+    )
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
     assert STORAGE_KEY in hass_storage
