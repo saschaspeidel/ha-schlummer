@@ -37,6 +37,8 @@ import type {
 } from "./types";
 
 const CARD_TAG = "schlummer-card";
+/** Share of a day that a bar in the timeline has at least, about two pixels on a phone. */
+const SHORTEST_BAR = 0.01;
 const DOMAIN = "schlummer";
 const DOCUMENTATION = "https://github.com/saschaspeidel/ha-schlummer";
 
@@ -830,24 +832,29 @@ export class SchlummerCard extends LitElement {
   /** The list of the day below has the same values as text. */
   private renderTimeline(segments: Segment[], clock: Clock) {
     const percent = (share: number): string => `${(share * 100).toFixed(2)}%`;
+    /** Short sleep gets a bar that is wide enough to be seen, within the day. */
+    const bar = ({ from, to }: Segment) => {
+      const width = Math.max(to - from, SHORTEST_BAR);
+      return { x: percent(Math.min(from, 1 - width)), width: percent(width) };
+    };
     return html`
       <svg class="timeline" aria-hidden="true">
         ${[0.25, 0.5, 0.75].map(
           (share) => svg`<line x1=${percent(share)} x2=${percent(share)} y1="0" y2="100%" />`,
         )}
-        ${segments.map(
-          (segment) => svg`
+        ${segments.map((segment) => {
+          const { x, width } = bar(segment);
+          return svg`
             <g>
               <title>${this.describe(segment.phase, clock)}</title>
-              <rect class=${segment.type} x=${percent(segment.from)} y="3" height="14" rx="3"
-                width=${percent(segment.to - segment.from)} />
+              <rect class=${segment.type} x=${x} y="3" height="14" rx="3" width=${width} />
               ${segment.interruptions.map(
                 (gap) => svg`
                   <rect class="gap" x=${percent(gap.from)} y="3" height="14"
                     width=${percent(gap.to - gap.from)} />`,
               )}
-            </g>`,
-        )}
+            </g>`;
+        })}
       </svg>
     `;
   }

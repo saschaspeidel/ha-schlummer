@@ -282,6 +282,21 @@ describe("dialog", () => {
     ]);
   });
 
+  it("shows sleep of a few seconds, so it can be deleted", async () => {
+    await show();
+    const short = makePhase({ end: "2026-12-02T09:00:27+00:00" });
+    mock.send(makeView({ sleeps: [short] }));
+    await settle();
+    expect(card.shadowRoot?.querySelector("rect.nap")?.getAttribute("width")).toBe("1.00%");
+    button("Wednesday").click();
+    await settle();
+    button("Edit").click();
+    await settle();
+    await press("Delete");
+    await press("Delete");
+    expect(mock.callService.mock.calls[0]?.[1]).toBe("delete_sleep");
+  });
+
   it("stays open and shows the reason if saving fails", async () => {
     await edit();
     await fill("end", "2026-12-02T09:00");
