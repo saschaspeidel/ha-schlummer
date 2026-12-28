@@ -52,6 +52,7 @@ def _suggestion_attributes(overview: Overview) -> dict[str, Any] | None:
         "sleep_type": suggestion.sleep_type.value,
         "earliest": suggestion.earliest,
         "latest": suggestion.latest,
+        "basis": suggestion.basis.value,
     }
 
 

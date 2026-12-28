@@ -7,7 +7,8 @@ Schlafzeitpunkt und zeigt alles in einer Karte. Alle Daten bleiben bei dir zu Ha
 
 - Ein Tippen für Einschlafen, Unterbrechung und Aufstehen, nachts mit einer Hand bedienbar
 - Mehrere Kinder und mehrere Bezugspersonen, live auf allen Geräten
-- Empfehlung für den nächsten Schlaf und die Bettzeit, abhängig vom Alter
+- Empfehlung für den nächsten Schlaf und die Bettzeit, gelernt aus den letzten 14 Tagen,
+  anfangs abhängig vom Alter
 - Nachricht, bevor ein Kind müde wird, und Einschlafgeräusch mit Timer
 - Gewicht und Größe mit den Perzentilen der WHO, Export als CSV
 - Ein Binärsensor **Schläft** für eigene Automationen
@@ -294,12 +295,21 @@ measurement,2026-12-02,,,,11.4
   Tag, an dem es beginnt.
 - Steht ein Kind nachts auf und schläft wieder ein, zählt die Zeit dazwischen als
   nächtliche Wachzeit.
-- Der nächste Schlaf ist nach einem Wachfenster fällig, das vom Alter abhängt. Für Kinder,
-  die mindestens drei Wochen zu früh geboren wurden, gilt bis 24 Monate das korrigierte
-  Alter. Du kannst ein eigenes Wachfenster einstellen.
+- Den nächsten Schlaf lernt Schlummer aus den letzten 14 Tagen. Es betrachtet, wie lange
+  das Kind nach genauso vielen Nickerchen wie heute wach war und ob danach ein Nickerchen
+  oder die Nacht folgte. Empfohlen wird die Mitte dieser Zeiten. Für die Nacht zählt die
+  übliche Uhrzeit genauso viel wie die Wachzeit, ein spätes Nickerchen verschiebt die
+  Bettzeit also nur um die Hälfte. Der Zeitraum lässt das früheste und das späteste
+  Fünftel der Tage weg.
+- Bei weniger als fünf vergleichbaren Tagen gilt das Wachfenster für das Alter aus der
+  Tabelle. Für Kinder, die mindestens drei Wochen zu früh geboren wurden, gilt bis 24
+  Monate das korrigierte Alter.
+- Stellst du ein eigenes Wachfenster ein, gilt es immer, vor Nickerchen und vor der Nacht,
+  und es wird nichts gelernt. Die Karte zeigt, worauf die Empfehlung beruht.
 - Der voraussichtliche Nachtschlaf rechnet mit Nickerchen, die so lang sind wie die der
   letzten sieben Tage, oder mit einer Stunde, wenn weniger als drei erfasst sind. Steht noch
-  ein Nickerchen an, liegt er höchstens eine Stunde nach Beginn der Nacht.
+  ein Nickerchen an und ist noch nichts gelernt, liegt er höchstens eine Stunde nach Beginn
+  der Nacht.
 
 | Alter | Wachfenster |
 | --- | --- |

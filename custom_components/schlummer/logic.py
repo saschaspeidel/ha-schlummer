@@ -15,6 +15,7 @@ duration.
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta, tzinfo
+from enum import StrEnum
 from typing import Final
 
 from .models import SleepPhase, SleepType
@@ -55,6 +56,25 @@ DEFAULT_NAP: Final = timedelta(hours=1)
 # Upper limit of the expected bedtime after the start of the night, as long as
 # another nap is ahead. A late last nap would otherwise move it to midnight.
 BEDTIME_LIMIT: Final = timedelta(hours=1)
+
+# The habits of a child are taken from the last days, as they change quickly. With
+# fewer comparable situations than this, the guide values are used.
+HABIT_DAYS: Final = timedelta(days=14)
+HABIT_MINIMUM: Final = 5
+
+# A child that falls asleep again within this time was not really up
+SHORT_BREAK: Final = timedelta(minutes=30)
+
+# More sleep phases than a child has on one day
+DAY_PHASES: Final = 20
+
+# Longer times awake in the records mean that an entry is missing
+LONGEST_AWAKE: Final = timedelta(hours=16)
+
+# The learned range leaves out this share of the past days at both ends, and has
+# at least the margin before and after the suggestion
+HABIT_OUTLIERS: Final = 0.2
+HABIT_MARGIN: Final = timedelta(minutes=15)
 
 # After this time awake an entry is most likely missing. A suggestion based on
 # it would be meaningless.
@@ -287,6 +307,17 @@ def validate(phase: SleepPhase, others: Iterable[SleepPhase], now: datetime) -> 
 # --- Suggestions --------------------------------------------------------------
 
 
+class Basis(StrEnum):
+    """Where a suggestion comes from."""
+
+    # The last days of the child
+    HABITS = "habits"
+    # The wake window a user has set
+    OWN = "own"
+    # The guide values
+    AGE = "age"
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
 class Suggestion:
     """The next sleep."""
@@ -297,6 +328,7 @@ class Suggestion:
     latest: datetime
     # Expected start of the next night sleep
     bedtime: datetime
+    basis: Basis
 
 
 def full_months(since: date, until: date) -> int:
@@ -340,6 +372,134 @@ def wake_window(settings: ChildSettings, today: date) -> WakeWindow:
     )
 
 
+@dataclass(frozen=True, kw_only=True, slots=True)
+class _Awake:
+    """A time awake during the day, and how it ended."""
+
+    since: datetime
+    # Naps before it on the same day
+    naps: int
+    until: datetime
+    next_type: SleepType
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
+class _Habit:
+    """What usually comes next, with the times as distance from getting up."""
+
+    sleep_type: SleepType
+    window: WakeWindow
+    suggested: timedelta
+
+
+def _naps_before(phases: Sequence[SleepPhase], tz: tzinfo) -> int:
+    """Return the number of naps of the day up to the last sleep phase."""
+    day = phases[-1].start.astimezone(tz).date()
+    naps = 0
+    following: SleepPhase | None = None
+    for phase in reversed(phases):
+        if (
+            phase.sleep_type is SleepType.NIGHT
+            or phase.start.astimezone(tz).date() != day
+        ):
+            break
+        # A nap with a short break counts once
+        if (
+            following is None
+            or phase.end is None
+            or following.start - phase.end >= SHORT_BREAK
+        ):
+            naps += 1
+        following = phase
+    return naps
+
+
+def _recent_awakes(
+    phases: Sequence[SleepPhase], settings: ChildSettings, tz: tzinfo, now: datetime
+) -> list[_Awake]:
+    """Return the times awake of the last days, without those during a night."""
+    result: list[_Awake] = []
+    for index in range(len(phases) - 1, 0, -1):
+        before, after = phases[index - 1], phases[index]
+        if after.start < now - HABIT_DAYS:
+            break
+        if (
+            before.end is None
+            or not SHORT_BREAK <= after.start - before.end <= LONGEST_AWAKE
+        ):
+            continue
+        if before.sleep_type is after.sleep_type is SleepType.NIGHT and day_of(
+            before, settings, tz
+        ) == day_of(after, settings, tz):
+            continue
+        result.append(
+            _Awake(
+                since=before.end,
+                naps=_naps_before(phases[max(0, index - DAY_PHASES) : index], tz),
+                until=after.start,
+                next_type=after.sleep_type,
+            )
+        )
+    return result
+
+
+def _clock_difference(first: datetime, second: datetime, tz: tzinfo) -> timedelta:
+    """Return how much later the first time of day is, from -12 to 12 hours."""
+    clocks = [moment.astimezone(tz) for moment in (first, second)]
+    minutes = [clock.hour * 60 + clock.minute for clock in clocks]
+    return timedelta(minutes=(minutes[0] - minutes[1] + 720) % 1440 - 720)
+
+
+def _quantile(values: Sequence[timedelta], share: float) -> timedelta:
+    """Return the value below which a share of the sorted values lies."""
+    position = (len(values) - 1) * share
+    index = int(position)
+    following = values[min(index + 1, len(values) - 1)]
+    return values[index] + (following - values[index]) * (position - index)
+
+
+def _habit(
+    awakes: Sequence[_Awake], since: datetime, naps: int, no_naps: bool, tz: tzinfo
+) -> _Habit | None:
+    """Return what usually followed after as many naps, or None if unknown."""
+    similar = [item for item in awakes if item.naps == naps]
+    nights = [item for item in similar if item.next_type is SleepType.NIGHT]
+    if no_naps:
+        similar = nights
+    if len(similar) < HABIT_MINIMUM:
+        return None
+    if len(nights) * 2 >= len(similar):
+        # The bedtime depends on the last nap, but also on the time of day. Both
+        # count the same, so a late nap moves the bedtime by half as much.
+        sleep_type = SleepType.NIGHT
+        times = [
+            max(
+                item.until - item.since + _clock_difference(item.since, since, tz) / 2,
+                ZERO,
+            )
+            for item in nights
+        ]
+    else:
+        sleep_type = SleepType.NAP
+        times = [
+            item.until - item.since
+            for item in similar
+            if item.next_type is SleepType.NAP
+        ]
+    times.sort()
+    middle = _quantile(times, 0.5)
+    return _Habit(
+        sleep_type=sleep_type,
+        window=WakeWindow(
+            minimum=max(
+                min(_quantile(times, HABIT_OUTLIERS), middle - HABIT_MARGIN), ZERO
+            ),
+            maximum=max(_quantile(times, 1 - HABIT_OUTLIERS), middle + HABIT_MARGIN),
+        ),
+        suggested=middle,
+    )
+
+
 def _usual_nap(phases: Sequence[SleepPhase], now: datetime) -> timedelta:
     """Return the average length of the recent naps."""
     naps: list[timedelta] = []
@@ -356,24 +516,44 @@ def _usual_nap(phases: Sequence[SleepPhase], now: datetime) -> timedelta:
 def suggest(
     phases: Sequence[SleepPhase], settings: ChildSettings, tz: tzinfo, now: datetime
 ) -> Suggestion | None:
-    """Suggest the next sleep, or None while the child sleeps or without data."""
+    """Suggest the next sleep, or None while the child sleeps or without data.
+
+    A wake window set by a user always applies. Otherwise the habits of the last
+    days count, and the guide values for the age where they are unknown.
+    """
     if not phases or (awake_since := phases[-1].end) is None:
         return None
     if now - awake_since > MAX_PLAUSIBLE_AWAKE:
         return None
 
     window = wake_window(settings, now.astimezone(tz).date())
+    middle = window.middle
+    basis = Basis.AGE
+    awakes: list[_Awake] = []
+    if settings.wake_window is None:
+        awakes = _recent_awakes(phases, settings, tz, now)
+    else:
+        basis = Basis.OWN
+
+    def habit_after(since: datetime, naps: int) -> _Habit | None:
+        return _habit(awakes, since, naps, settings.no_naps, tz)
+
+    naps = _naps_before(phases[-DAY_PHASES:], tz)
+    guide = window
+    if habit := habit_after(awake_since, naps):
+        window, middle, basis = habit.window, habit.suggested, Basis.HABITS
     earliest = awake_since + window.minimum
-    suggested = awake_since + window.middle
+    suggested = awake_since + middle
     latest = awake_since + window.maximum
 
-    if is_night(suggested, settings, tz):
+    if _is_bedtime(habit, suggested, settings, tz):
         return Suggestion(
             sleep_type=SleepType.NIGHT,
             earliest=earliest,
             suggested=suggested,
             latest=latest,
             bedtime=suggested,
+            basis=basis,
         )
 
     night_start = _next_night_start(awake_since, settings, tz)
@@ -384,20 +564,39 @@ def suggest(
             suggested=night_start,
             latest=night_start + NIGHT_TOLERANCE,
             bedtime=night_start,
+            basis=basis,
         )
 
     # Go through the remaining naps until the next sleep falls into the night
     nap = _usual_nap(phases, now)
     limit = night_start + BEDTIME_LIMIT
     bedtime = suggested
-    while bedtime < limit and not is_night(bedtime, settings, tz):
-        bedtime += nap + window.middle
+    while True:
+        got_up = bedtime + nap
+        naps += 1
+        habit = habit_after(got_up, naps)
+        bedtime = got_up + (habit.suggested if habit else guide.middle)
+        if habit and habit.sleep_type is SleepType.NIGHT:
+            break
+        if bedtime >= limit or is_night(bedtime, settings, tz):
+            bedtime = min(bedtime, limit)
+            break
     return Suggestion(
         sleep_type=SleepType.NAP,
         earliest=earliest,
         suggested=suggested,
         latest=latest,
-        bedtime=min(bedtime, limit),
+        bedtime=bedtime,
+        basis=basis,
+    )
+
+
+def _is_bedtime(
+    habit: _Habit | None, moment: datetime, settings: ChildSettings, tz: tzinfo
+) -> bool:
+    """Return if the suggested sleep is the one for the night."""
+    return (habit is not None and habit.sleep_type is SleepType.NIGHT) or is_night(
+        moment, settings, tz
     )
 
 

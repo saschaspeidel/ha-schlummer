@@ -7,7 +7,7 @@ sleep is due and shows everything in one card. All data stays at home.
 
 - One tap for falling asleep, an interruption and getting up, made for one hand at night
 - Several children and several caregivers, live on every device
-- Suggested next sleep and bedtime, based on the age
+- Suggested next sleep and bedtime, learned from the last 14 days, or based on the age at first
 - Message before a child gets tired, sound to fall asleep with a timer
 - Weight and height with the percentiles of the WHO, export as CSV
 - A binary sensor **Asleep** for your own automations
@@ -287,12 +287,18 @@ measurement,2026-12-02,,,,11.4
   which it starts.
 - If a child gets up at night and falls asleep again, the time between is time awake at
   night.
-- The next sleep is due after a wake window that depends on the age. For children born
-  at least three weeks early, the corrected age is used up to 24 months. You can set
-  your own wake window.
+- The next sleep is learned from the last 14 days. Schlummer looks at the times when the
+  child was awake after as many naps as today, and whether a nap or the night followed.
+  The suggestion is the middle of these times. For the night, the usual time of day counts
+  as much as the time awake, so a late nap moves the bedtime by half as much. The range
+  leaves out the earliest and the latest fifth of the days.
+- With fewer than five comparable days, the wake window for the age from the table applies.
+  For children born at least three weeks early, the corrected age is used up to 24 months.
+- If you set your own wake window, it always applies, before naps and before the night, and
+  nothing is learned. The card shows what the suggestion is based on.
 - The expected bedtime assumes naps as long as those of the last seven days, or one hour
-  if fewer than three naps were recorded. If another nap is ahead, it is at most one
-  hour after the start of the night.
+  if fewer than three naps were recorded. If another nap is ahead and
+  nothing has been learned yet, it is at most one hour after the start of the night.
 
 | Age | Wake window |
 | --- | --- |

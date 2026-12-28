@@ -54,7 +54,7 @@
         },
         "sleep": {
           "title": "Sleep",
-          "description": "Leave both wake window fields empty to use the guide values for the child's age.",
+          "description": "Leave both wake window fields empty, so Schlummer learns from the last 14 days. Until enough sleep is recorded, it uses guide values for the child's age. Your own values always apply, before naps and before the night.",
           "data": {
             "night_start": "Night starts at",
             "night_end": "Night ends at",
@@ -314,6 +314,14 @@
           },
           "latest": {
             "name": "Latest"
+          },
+          "basis": {
+            "name": "Based on",
+            "state": {
+              "habits": "Last 14 days",
+              "own": "Own wake window",
+              "age": "Guide values for the age"
+            }
           }
         }
       },

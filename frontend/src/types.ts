@@ -56,6 +56,8 @@ export interface Suggestion {
   suggested: string;
   latest: string;
   bedtime: string | null;
+  /** Habits of the last days, own wake window, or guide values for the age. */
+  basis: "habits" | "own" | "age";
 }
 
 /** The sound to fall asleep to. It is playing if there is an end. */

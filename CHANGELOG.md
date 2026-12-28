@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-28
+
+### Changed
+
+- The next sleep and the bedtime are learned from the last 14 days, separately for naps and
+  for the night. The guide values for the age only apply until enough sleep is recorded. An
+  own wake window still takes precedence.
+
+### Added
+
+- The card and the sensor for the next sleep show what the suggestion is based on
+
 ## [1.1.1] - 2026-12-28
 
 ### Fixed
@@ -43,6 +55,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.2.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.2.0
 [1.1.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.1.1
 [1.1.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.1.0
 [1.0.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.0.0

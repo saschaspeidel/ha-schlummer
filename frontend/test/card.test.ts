@@ -78,12 +78,13 @@ describe("state", () => {
       suggested: "2026-12-02T12:35:00+00:00",
       latest: "2026-12-02T13:00:00+00:00",
       bedtime: "2026-12-02T18:30:00+00:00",
+      basis: "habits" as const,
     };
     mock.send(makeView({ suggestion }));
     await settle();
     expect(text()).toContain("Nickerchen in 35 min gegen 13:35");
     expect(text()).toContain("Möglich von 13:20 bis 14:00 · Bettzeit gegen 19:30");
-    expect(text()).toContain("kein medizinischer Rat");
+    expect(text()).toContain("Aus den letzten 14 Tagen, kein medizinischer Rat");
     await vi.advanceTimersByTimeAsync(45 * 60_000);
     await settle();
     expect(text()).toContain("seit 10 min fällig");
