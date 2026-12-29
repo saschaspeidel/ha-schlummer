@@ -132,6 +132,7 @@ async def test_add_child(
         "notify_enabled": False,
         "notify_recipients": [],
         "notify_lead_minutes": 15,
+        "notify_measurement_days": 30,
         "sound_automatic": False,
         "sound_minutes": 45,
         "sound_fade_minutes": 0,

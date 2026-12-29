@@ -9,7 +9,13 @@ import { css, html } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { EntryDialog, dialogStyles, valueOf } from "./entry-dialog";
-import { type Draft, type DraftInterruption, changedFields, toDraft } from "./sleep";
+import {
+  DEFAULT_LOCATION,
+  type Draft,
+  type DraftInterruption,
+  changedFields,
+  toDraft,
+} from "./sleep";
 import { sharedStyles } from "./styles";
 import { type Clock, HOUR } from "./time";
 import { type Caregiver, LOCATIONS, type SleepPhase, type SleepType } from "./types";
@@ -33,7 +39,7 @@ export class SleepDialog extends EntryDialog<SleepPhase> {
       start: this.clock.local(now - HOUR * 1000),
       end: this.clock.local(now),
       interruptions: [],
-      location: "",
+      location: DEFAULT_LOCATION,
       caregiver: caregiver ?? "",
       note: "",
     };

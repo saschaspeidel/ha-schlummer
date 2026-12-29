@@ -4,7 +4,7 @@
 # Created: 2026-12-28
 # SPDX-License-Identifier: GPL-3.0-only
 
-from datetime import timedelta
+from datetime import date, timedelta
 import sys
 from types import SimpleNamespace
 from typing import Any
@@ -20,7 +20,7 @@ from pytest_homeassistant.common import (
 
 from homeassistant.core import Context, HomeAssistant, ServiceCall
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
 from custom_components.schlummer.const import EVENT_TIRED
@@ -42,8 +42,11 @@ async def phone(
     freezer.move_to("2026-12-02 07:00:00+00:00")
     app = MockConfigEntry(domain="mobile_app", data={"webhook_id": "hook"})
     app.add_to_hass(hass)
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=app.entry_id, identifiers={("mobile_app", "phone")}
+    )
     entity = er.async_get(hass).async_get_or_create(
-        "notify", "mobile_app", "phone", config_entry=app
+        "notify", "mobile_app", "phone", config_entry=app, device_id=device.id
     )
     await configure(hass, entry, recipients=[entity.id, "notify.mail"])
     manager: ChildManager = entry.runtime_data.children["child-a"]
@@ -58,7 +61,10 @@ async def phone(
 @pytest.fixture(autouse=True)
 def app_service(monkeypatch: pytest.MonkeyPatch) -> None:
     """Replace the integration of the companion app, which needs many packages."""
-    util = SimpleNamespace(get_notify_service=lambda _hass, _hook: "mobile_app_phone")
+    util = SimpleNamespace(
+        webhook_id_from_device_id=lambda _hass, _device: "hook",
+        get_notify_service=lambda _hass, hook: {"hook": "mobile_app_phone"}[hook],
+    )
     package = "homeassistant.components.mobile_app"
     monkeypatch.setitem(sys.modules, package, SimpleNamespace(util=util, __path__=[]))
     monkeypatch.setitem(sys.modules, f"{package}.util", util)
@@ -200,3 +206,74 @@ async def test_failure_does_not_stop_the_others(
     await configure(hass, entry, recipients=["f" * 32, "notify.mail", recipients[0]])
     await go_to(hass, freezer, "10:15")
     assert len(phone) == 1
+
+
+async def test_reminder_to_measure(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    phone: list[ServiceCall],
+) -> None:
+    """The reminder comes once per interval, and disappears after an entry."""
+
+    async def reminders(moment: str) -> int:
+        freezer.move_to(f"2026-12-{moment}:01+01:00")
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        return len(phone)
+
+    # Works without the message before the next sleep
+    options = {"enabled": False, "measurement_days": 30}
+    await configure(hass, entry, **options)
+    # Nobody has recorded anything yet
+    assert await reminders("02 10:00") == 0
+
+    manager: ChildManager = entry.runtime_data.children["child-a"]
+    await manager.async_create_measurement(None, day=date(2026, 11, 5), weight=7.4)
+    await manager.async_create_measurement(None, day=date(2026, 10, 5), height=66)
+    await hass.async_block_till_done()
+    assert await reminders("04 12:00") == 0
+    # Neither at night nor during the quiet hours
+    assert await reminders("05 08:59") == 0
+    await configure(hass, entry, **options, quiet_start="22:00", quiet_end="09:30")
+    assert await reminders("05 09:15") == 0
+    assert await reminders("05 09:30") == 1
+    assert phone[0].data["title"] == "Kind A wiegen und messen"
+    assert phone[0].data["message"] == (
+        "Gewicht zuletzt vor 30 Tagen eingetragen. "
+        "Größe zuletzt vor 61 Tagen eingetragen"
+    )
+
+    # Neither a restart nor the next day is a reason for another one
+    await hass.config_entries.async_reload(entry.entry_id)
+    assert await reminders("06 10:00") == 1
+
+    manager = entry.runtime_data.children["child-a"]
+    await manager.async_create_measurement(None, day=date(2026, 12, 6), weight=8)
+    await hass.async_block_till_done()
+    assert phone[1].data["message"] == "clear_notification"
+    assert phone[1].data["data"]["tag"] == phone[0].data["data"]["tag"]
+    assert await reminders("31 10:00") == 2
+
+
+async def test_ignored_reminder_is_repeated(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    phone: list[ServiceCall],
+) -> None:
+    """It comes again after the interval, unless it is turned off."""
+    manager: ChildManager = entry.runtime_data.children["child-a"]
+    await manager.async_create_measurement(None, day=date(2026, 11, 5), weight=7.4)
+    counts = []
+    for days, day in ((7, 2), (7, 8), (7, 9), (0, 16), (7, 17)):
+        await configure(hass, entry, enabled=False, measurement_days=days)
+        freezer.move_to(f"2026-12-{day:02} 10:00:01+01:00")
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+        counts.append(
+            len(
+                [call for call in phone if call.data["message"] != "clear_notification"]
+            )
+        )
+    assert counts == [1, 1, 2, 2, 3]

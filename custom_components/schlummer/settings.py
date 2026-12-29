@@ -22,6 +22,7 @@ from .const import (
     CONF_NO_NAPS,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_LEAD_MINUTES,
+    CONF_NOTIFY_MEASUREMENT_DAYS,
     CONF_NOTIFY_QUIET_END,
     CONF_NOTIFY_QUIET_START,
     CONF_NOTIFY_RECIPIENTS,
@@ -66,14 +67,17 @@ class WakeWindow:
 
 @dataclass(frozen=True, kw_only=True, slots=True)
 class NotificationSettings:
-    """When to tell whom that the child gets tired.
+    """When to tell whom that the child gets tired or has to be measured.
 
     Entities are stored by their registry ID, as an entity ID can be renamed.
     """
 
+    # Only for the message before the next sleep
     enabled: bool = False
     recipients: tuple[str, ...] = ()
     lead: timedelta = timedelta(minutes=DEFAULT_NOTIFY_LEAD_MINUTES)
+    # Time after the latest measurement until the reminder, None without one
+    measurement_interval: timedelta | None = None
     quiet_start: time | None = None
     quiet_end: time | None = None
 
@@ -108,12 +112,16 @@ def _notifications(config: Mapping[str, Any]) -> NotificationSettings:
     """Read the settings of the notifications, missing before version 0.2."""
     quiet_start = config.get(CONF_NOTIFY_QUIET_START)
     quiet_end = config.get(CONF_NOTIFY_QUIET_END)
+    days = config.get(CONF_NOTIFY_MEASUREMENT_DAYS)
     return NotificationSettings(
         enabled=config.get(CONF_NOTIFY_ENABLED, False),
         recipients=tuple(config.get(CONF_NOTIFY_RECIPIENTS, ())),
         lead=timedelta(
             minutes=config.get(CONF_NOTIFY_LEAD_MINUTES, DEFAULT_NOTIFY_LEAD_MINUTES)
         ),
+        # Missing before version 1.4. The reminder stays off until somebody saves
+        # the settings again.
+        measurement_interval=timedelta(days=days) if days else None,
         quiet_start=time.fromisoformat(quiet_start) if quiet_start else None,
         quiet_end=time.fromisoformat(quiet_end) if quiet_end else None,
     )

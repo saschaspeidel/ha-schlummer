@@ -5,10 +5,29 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { addMonths, ageTicks, plot, pointsOf, valueTicks } from "../src/growth";
+import { addMonths, ageOn, ageTicks, plot, pointsOf, valueTicks } from "../src/growth";
 import { makeMeasurement } from "./helpers";
 
 const SIZE = { width: 340, height: 220, left: 30, right: 40, top: 10, bottom: 20 };
+
+describe("age", () => {
+  it("has years, months and weeks", () => {
+    expect(ageOn("2024-09-10", "2026-12-29")).toEqual({
+      years: 2.3,
+      months: 27,
+      weeks: 2,
+      days: 840,
+    });
+    expect(ageOn("2026-01-31", "2026-02-28")).toMatchObject({ months: 1, weeks: 0 });
+    expect(ageOn("2026-12-20", "2026-12-29")).toMatchObject({ months: 0, weeks: 1, days: 9 });
+    expect(ageOn("2026-12-30", "2026-12-29")).toBeNull();
+  });
+
+  it("does not round up to the next birthday", () => {
+    expect(ageOn("2024-12-30", "2026-12-29")?.years).toBe(1.9);
+    expect(ageOn("2024-12-29", "2026-12-29")?.years).toBe(2);
+  });
+});
 
 describe("axes", () => {
   it("has round values within the range", () => {

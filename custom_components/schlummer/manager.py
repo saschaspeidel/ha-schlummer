@@ -48,6 +48,9 @@ from .storage import ChildStore
 # for an accidental double tap.
 DOUBLE_TAP: Final = timedelta(seconds=5)
 
+# Where a new sleep takes place, unless somebody says otherwise
+DEFAULT_LOCATION: Final = SleepLocation.BED
+
 # The time awake grows without any change to the records
 REFRESH_INTERVAL: Final = timedelta(minutes=1)
 
@@ -194,6 +197,7 @@ class ChildManager:
                 phase_id=uuid.uuid4().hex,
                 sleep_type=self.classify(now),
                 start=now,
+                location=DEFAULT_LOCATION,
                 caregiver_id=chosen.caregiver_id if chosen else None,
                 caregiver_label=chosen.label if chosen else None,
                 created_by=user_id,
@@ -291,6 +295,7 @@ class ChildManager:
                 phase_id=uuid.uuid4().hex,
                 sleep_type=self.classify(start),
                 start=start,
+                location=DEFAULT_LOCATION,
                 created_by=user_id,
                 changed_by=user_id,
                 changed_at=dt_util.utcnow(),

@@ -38,6 +38,7 @@ CONF_CAREGIVER_PERSON: Final = "person"
 
 CONF_NOTIFY_ENABLED: Final = "notify_enabled"
 CONF_NOTIFY_LEAD_MINUTES: Final = "notify_lead_minutes"
+CONF_NOTIFY_MEASUREMENT_DAYS: Final = "notify_measurement_days"
 CONF_NOTIFY_QUIET_END: Final = "notify_quiet_end"
 CONF_NOTIFY_QUIET_START: Final = "notify_quiet_start"
 CONF_NOTIFY_RECIPIENTS: Final = "notify_recipients"
@@ -61,6 +62,7 @@ DEFAULT_NIGHT_END: Final = "07:00:00"
 DEFAULT_NIGHT_START: Final = "19:00:00"
 
 DEFAULT_NOTIFY_LEAD_MINUTES: Final = 15
+DEFAULT_NOTIFY_MEASUREMENT_DAYS: Final = 30
 
 # Volumes in percent. They start low, as nobody knows how loud a player is.
 DEFAULT_SOUND_LIGHT_BRIGHTNESS: Final = 10

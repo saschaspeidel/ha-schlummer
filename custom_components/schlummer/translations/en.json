@@ -79,17 +79,19 @@
         },
         "notifications": {
           "title": "Notifications",
-          "description": "Schlummer tells you before the child gets tired. There is at most one message per suggestion, and it disappears as soon as the child is asleep.",
+          "description": "Schlummer tells you before the child gets tired, and reminds you of weight and height. There is at most one message per suggestion, and it disappears as soon as the child is asleep.",
           "data": {
-            "notify_enabled": "Send notifications",
+            "notify_enabled": "Notify before the next sleep",
             "notify_recipients": "Recipients",
             "notify_lead_minutes": "Lead time",
+            "notify_measurement_days": "Reminder for weight and height",
             "notify_quiet_start": "Quiet hours start at",
             "notify_quiet_end": "Quiet hours end at"
           },
           "data_description": {
             "notify_recipients": "In the companion app, the message has a button \"Fell asleep\".",
             "notify_lead_minutes": "The message is sent this long before the suggested sleep.",
+            "notify_measurement_days": "This many days after the latest measurement, the same recipients get a reminder, during the day and outside of the quiet hours. 0 turns it off.",
             "notify_quiet_start": "Optional. No message is sent during the quiet hours.",
             "notify_quiet_end": "Optional. A held back message is still sent afterwards if the suggestion is still valid."
           }
@@ -666,6 +668,9 @@
     "tired": "{name} is getting tired",
     "suggested_nap": "Nap suggested around {time}",
     "suggested_night": "Night sleep suggested around {time}",
-    "fell_asleep": "Fell asleep"
+    "fell_asleep": "Fell asleep",
+    "measure": "Time to weigh and measure {name}",
+    "measured_weight": "Weight last entered {days} days ago",
+    "measured_height": "Height last entered {days} days ago"
   }
 }

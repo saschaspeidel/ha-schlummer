@@ -59,6 +59,7 @@ from .const import (
     CONF_NO_NAPS,
     CONF_NOTIFY_ENABLED,
     CONF_NOTIFY_LEAD_MINUTES,
+    CONF_NOTIFY_MEASUREMENT_DAYS,
     CONF_NOTIFY_QUIET_END,
     CONF_NOTIFY_QUIET_START,
     CONF_NOTIFY_RECIPIENTS,
@@ -79,6 +80,7 @@ from .const import (
     DEFAULT_NIGHT_END,
     DEFAULT_NIGHT_START,
     DEFAULT_NOTIFY_LEAD_MINUTES,
+    DEFAULT_NOTIFY_MEASUREMENT_DAYS,
     DEFAULT_SOUND_LIGHT_BRIGHTNESS,
     DEFAULT_SOUND_MINUTES,
     DEFAULT_SOUND_VOLUME,
@@ -183,6 +185,17 @@ NOTIFICATIONS_SCHEMA = probatio.Schema(
         probatio.Required(
             CONF_NOTIFY_LEAD_MINUTES, default=DEFAULT_NOTIFY_LEAD_MINUTES
         ): _minutes_selector(0, 120),
+        probatio.Required(
+            CONF_NOTIFY_MEASUREMENT_DAYS, default=DEFAULT_NOTIFY_MEASUREMENT_DAYS
+        ): NumberSelector(
+            NumberSelectorConfig(
+                min=0,
+                max=365,
+                step=1,
+                mode=NumberSelectorMode.BOX,
+                unit_of_measurement=UnitOfTime.DAYS,
+            )
+        ),
         probatio.Optional(CONF_NOTIFY_QUIET_START): TimeSelector(),
         probatio.Optional(CONF_NOTIFY_QUIET_END): TimeSelector(),
     }
@@ -223,6 +236,7 @@ SOUND_SCHEMA = probatio.Schema(
 WHOLE_NUMBERS = (
     CONF_INTERRUPTION_MINUTES,
     CONF_NOTIFY_LEAD_MINUTES,
+    CONF_NOTIFY_MEASUREMENT_DAYS,
     CONF_SOUND_FADE_MINUTES,
     CONF_SOUND_LIGHT_BRIGHTNESS,
     CONF_SOUND_MINUTES,
