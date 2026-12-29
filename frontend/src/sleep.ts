@@ -66,6 +66,9 @@ export function segmentsOfDay(
   return segments;
 }
 
+/** Location of a new sleep. The server uses the same one. */
+export const DEFAULT_LOCATION = "bed";
+
 /** Values of the form. Empty texts stand for missing values. */
 export interface Draft {
   type: SleepType | "";
@@ -118,7 +121,9 @@ export function changedFields(
   if (draft.type !== (original?.type ?? "") && draft.type) fields.type = draft.type;
   if (draft.start !== original?.start) fields.start = draft.start;
   if (draft.end !== (original?.end ?? "")) fields.end = draft.end || null;
-  if (draft.location !== (original?.location ?? "")) fields.location = draft.location || null;
+  // Without a location, a new sleep takes place in bed
+  if (draft.location !== (original?.location ?? DEFAULT_LOCATION))
+    fields.location = draft.location || null;
   if (draft.note.trim() !== (original?.note ?? "")) fields.note = draft.note.trim() || null;
   if (draft.caregiver !== (original?.caregiver ?? "")) fields.caregiver = draft.caregiver || null;
   if (JSON.stringify(draft.interruptions) !== JSON.stringify(original?.interruptions ?? [])) {

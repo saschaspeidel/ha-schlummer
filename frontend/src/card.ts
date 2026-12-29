@@ -11,6 +11,7 @@ import { property, query, state } from "lit/decorators.js";
 import type { RunAction } from "./entry-dialog";
 import "./export-dialog";
 import type { Download, ExportDialog } from "./export-dialog";
+import { ageOn } from "./growth";
 import "./growth-section";
 import "./import-dialog";
 import type { ImportDialog, SendFile } from "./import-dialog";
@@ -54,6 +55,7 @@ const SOUND_MINUTES = [15, 30, 60, 90];
 
 /** Sections that can be hidden, with their label in the editor. */
 const SECTIONS = {
+  show_age: "configAge",
   show_actions: "configActions",
   show_caregiver: "configCaregiver",
   show_sound: "configSound",
@@ -532,6 +534,23 @@ export class SchlummerCard extends LitElement {
     `;
   }
 
+  /** Years only from the first birthday on. Weeks and days as long as they matter. */
+  private renderAge(view: LiveView, clock: Clock) {
+    const age = ageOn(view.birth_date, todayOf(view));
+    if (!age) return nothing;
+    const { years, months, weeks, days } = age;
+    const parts = [
+      months > 0 ? clock.count(months, "month") : "",
+      weeks > 0 ? clock.count(weeks, "week") : "",
+      days < 7 ? clock.count(days, "day") : "",
+    ].filter(Boolean);
+    return html`
+      <p class="secondary age">
+        ${years >= 1 ? `${clock.count(years, "year")} · ` : ""}${parts.join(", ")}
+      </p>
+    `;
+  }
+
   private renderState(view: LiveView, clock: Clock) {
     const { t, now } = this;
     const { current, since } = view;
@@ -539,6 +558,7 @@ export class SchlummerCard extends LitElement {
     return html`
       <header>
         <h2>${this.config?.name || view.name}</h2>
+        ${this.shows("show_age") ? this.renderAge(view, clock) : nothing}
         <div class="state">
           <ha-icon
             icon=${current ? "mdi:sleep" : "mdi:white-balance-sunny"}

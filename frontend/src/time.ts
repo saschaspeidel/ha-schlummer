@@ -99,6 +99,11 @@ export class Clock {
     return value.toLocaleString(this.language, { maximumFractionDigits: digits });
   }
 
+  /** Returns a number with its unit as a word, like "7 months" or "1 week". */
+  count(value: number, unit: "year" | "month" | "week" | "day"): string {
+    return value.toLocaleString(this.language, { style: "unit", unit, unitDisplay: "long" });
+  }
+
   /** Returns local time as "2026-12-28T13:05", the value of a date and time field. */
   local(value: string | number): string {
     const parts: Record<string, string> = {};

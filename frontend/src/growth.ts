@@ -53,6 +53,39 @@ export function addMonths(day: string, months: number): string {
     .slice(0, 10);
 }
 
+/** The age of a child in the units people use. */
+export interface Age {
+  /** Years with one decimal. Never the next full number before the birthday. */
+  years: number;
+  /** All completed months, also those of the years. */
+  months: number;
+  /** Completed weeks after the last month. */
+  weeks: number;
+  /** All days since the birth. */
+  days: number;
+}
+
+/** Returns the age on a day, or null before the birth. */
+export function ageOn(birthDate: string, today: string): Age | null {
+  const daysBetween = (from: string, to: string): number =>
+    Math.round((Date.parse(to) - Date.parse(from)) / DAY);
+  const days = daysBetween(birthDate, today);
+  if (days < 0) return null;
+  let months = Math.floor(days / 31);
+  while (addMonths(birthDate, months + 1) <= today) months += 1;
+  const fullYears = Math.floor(months / 12);
+  const birthday = addMonths(birthDate, fullYears * 12);
+  const share =
+    daysBetween(birthday, today) /
+    daysBetween(birthday, addMonths(birthDate, (fullYears + 1) * 12));
+  return {
+    years: fullYears + Math.min(Math.round(share * 10), 9) / 10,
+    months,
+    weeks: Math.floor(daysBetween(addMonths(birthDate, months), today) / 7),
+    days,
+  };
+}
+
 /** Returns the ages in months for the axis, at most seven. */
 export function ageTicks(birthDate: string, today: string): { months: number; day: string }[] {
   const months = (Date.parse(today) - Date.parse(birthDate)) / DAY / 30.4375;

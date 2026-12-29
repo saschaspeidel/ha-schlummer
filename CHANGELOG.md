@@ -4,6 +4,19 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.0] - 2026-12-29
+
+### Added
+
+- The card shows the age in years, months and weeks
+- Reminder for weight and height some time after the latest measurement. After an update it
+  is off until the settings of the child are saved again
+
+### Changed
+
+- New sleep takes place in bed, unless another location is chosen
+- Notifications no longer depend on how the companion app stores its data
+
 ## [1.3.0] - 2026-12-29
 
 ### Added
@@ -69,6 +82,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.4.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.4.0
 [1.3.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.3.0
 [1.2.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.2.0
 [1.1.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.1.1

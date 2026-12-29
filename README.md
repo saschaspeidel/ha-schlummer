@@ -49,7 +49,7 @@ exist per child:
 | Child | Name, date of birth, due date for children born preterm, sex for the percentiles |
 | Sleep | Start and end of the night (19:00 to 07:00), own wake window, no more naps, length of an interruption (5 minutes) |
 | Caregivers | People from Home Assistant with their own label, or just names |
-| Notifications | Recipients, lead time (15 minutes), quiet hours |
+| Notifications | Recipients, lead time (15 minutes), reminder for weight and height (30 days), quiet hours |
 | Sound | Player, sound, automatic start, timer, fading, volumes, dimming a light |
 
 ## Card
@@ -73,6 +73,7 @@ visual editor or in YAML:
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # The visual editor fills it in
 name: Kind A # Optional, instead of the name of the device
+show_age: true
 show_actions: true
 show_caregiver: true
 show_sound: true
@@ -193,6 +194,14 @@ the suggestion is still valid afterwards, the message follows.
 At the same time, the event `schlummer_tired` is fired, even without recipients and
 during quiet hours. Its data are `device_id`, `name`, `type` (`nap` or `night`),
 `earliest`, `suggested` and `latest`.
+
+### Reminder for weight and height
+
+The same recipients can get a reminder when the latest measurement is too old, after 30 days
+by default. Set the days in the settings of the child, 0 turns it off. It arrives between
+9:00 and 19:00 and outside of the quiet hours. In the companion app, it disappears after the
+next entry. If it is ignored, it comes again after the same time. Without any measurement,
+there is no reminder.
 
 ## Sound to fall asleep
 

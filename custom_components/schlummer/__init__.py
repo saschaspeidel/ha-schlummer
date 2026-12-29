@@ -27,7 +27,7 @@ from .export import ExportView
 from .frontend import async_load_card, async_serve_card
 from .growth import async_get_growth_reference
 from .manager import ChildManager
-from .notifications import TiredNotifier
+from .notifications import MeasurementNotifier, TiredNotifier
 from .runtime import async_get_runtime
 from .services import async_setup_services
 from .settings import ChildSettings
@@ -102,8 +102,10 @@ async def _async_setup_children(
             identifiers={(DOMAIN, child_id)},
             name=subentry.title,
         )
-        notifier = TiredNotifier(hass, manager, runtime, device.id)
-        entry.async_on_unload(notifier.async_start())
+        for notifier in (TiredNotifier, MeasurementNotifier):
+            entry.async_on_unload(
+                notifier(hass, manager, runtime, device.id).async_start()
+            )
         # The child may have been restored
         ir.async_delete_issue(hass, DOMAIN, removed_child_issue_id(child_id))
 

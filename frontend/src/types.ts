@@ -148,6 +148,7 @@ export interface CardConfig {
   show_suggestion?: boolean;
   show_today?: boolean;
   show_history?: boolean;
+  show_age?: boolean;
   show_growth?: boolean;
   show_export?: boolean;
 }

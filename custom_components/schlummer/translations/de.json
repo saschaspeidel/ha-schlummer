@@ -79,17 +79,19 @@
         },
         "notifications": {
           "title": "Benachrichtigungen",
-          "description": "Schlummer sagt Bescheid, bevor das Kind müde wird. Pro Empfehlung kommt höchstens eine Nachricht, und sie verschwindet, sobald das Kind schläft.",
+          "description": "Schlummer sagt Bescheid, bevor das Kind müde wird, und erinnert dich an Gewicht und Größe. Pro Empfehlung kommt höchstens eine Nachricht, und sie verschwindet, sobald das Kind schläft.",
           "data": {
-            "notify_enabled": "Benachrichtigungen senden",
+            "notify_enabled": "Vor dem nächsten Schlaf benachrichtigen",
             "notify_recipients": "Empfänger",
             "notify_lead_minutes": "Vorlauf",
+            "notify_measurement_days": "Erinnerung an Gewicht und Größe",
             "notify_quiet_start": "Ruhezeit beginnt um",
             "notify_quiet_end": "Ruhezeit endet um"
           },
           "data_description": {
             "notify_recipients": "In der Companion-App hat die Nachricht eine Schaltfläche „Eingeschlafen“.",
             "notify_lead_minutes": "So lange vor dem empfohlenen Schlaf kommt die Nachricht.",
+            "notify_measurement_days": "So viele Tage nach der letzten Messung kommt eine Erinnerung an dieselben Empfänger, tagsüber und außerhalb der Ruhezeit. 0 schaltet sie aus.",
             "notify_quiet_start": "Optional. In der Ruhezeit kommt keine Nachricht.",
             "notify_quiet_end": "Optional. Danach kommt eine ausgefallene Nachricht noch, solange die Empfehlung gilt."
           }
@@ -666,6 +668,9 @@
     "tired": "{name} wird langsam müde",
     "suggested_nap": "Nickerchen gegen {time} empfohlen",
     "suggested_night": "Nachtschlaf gegen {time} empfohlen",
-    "fell_asleep": "Eingeschlafen"
+    "fell_asleep": "Eingeschlafen",
+    "measure": "{name} wiegen und messen",
+    "measured_weight": "Gewicht zuletzt vor {days} Tagen eingetragen",
+    "measured_height": "Größe zuletzt vor {days} Tagen eingetragen"
   }
 }

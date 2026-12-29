@@ -107,6 +107,19 @@ describe("state", () => {
     expect(text()).toContain("Aufwachen Jederzeit gegen 13:30");
   });
 
+  it("shows the age, in years only from the first birthday on", async () => {
+    await show({}, "de");
+    mock.send(makeView({ birth_date: "2026-04-18" }));
+    await settle();
+    expect(text()).toContain("Kind A 7 Monate, 2 Wochen");
+    mock.send(makeView({ birth_date: "2024-08-18" }));
+    await settle();
+    expect(text()).toContain("2,3 Jahre · 27 Monate, 2 Wochen");
+    mock.send(makeView({ birth_date: "2026-11-30" }));
+    await settle();
+    expect(text()).toContain("Kind A 2 Tage");
+  });
+
   it("hides sections", async () => {
     await show({ show_history: false, show_today: false, show_caregiver: false });
     mock.send(makeView());
@@ -288,6 +301,20 @@ describe("dialog", () => {
       "create_sleep",
       { device_id: "d1", start: "2026-12-02T12:15", end: "2026-12-02T13:00", caregiver: "c1" },
     ]);
+  });
+
+  it("starts in bed and can go without a location", async () => {
+    await show();
+    mock.send(makeView());
+    await settle();
+    button("Add sleep").click();
+    await settle();
+    const select = dialog().shadowRoot?.querySelector<HTMLSelectElement>("[name=location]");
+    expect(select?.value).toBe("bed");
+    if (select) select.value = "";
+    select?.dispatchEvent(new Event("change"));
+    await press("Save");
+    expect(mock.callService.mock.calls[0]?.[2]).toMatchObject({ location: null });
   });
 
   it("saves changes with the revision the user has seen", async () => {

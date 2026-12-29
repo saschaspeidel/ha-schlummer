@@ -50,7 +50,7 @@ Kind gibt es diese Einstellungen:
 | Kind | Name, Geburtsdatum, errechneter Termin für Frühgeborene, Geschlecht für die Perzentilen |
 | Schlaf | Beginn und Ende der Nacht (19:00 bis 07:00), eigenes Wachfenster, kein Mittagsschlaf mehr, Dauer einer Unterbrechung (5 Minuten) |
 | Bezugspersonen | Personen aus Home Assistant mit eigener Bezeichnung oder nur Namen |
-| Benachrichtigungen | Empfänger, Vorlauf (15 Minuten), Ruhezeit |
+| Benachrichtigungen | Empfänger, Vorlauf (15 Minuten), Erinnerung an Gewicht und Größe (30 Tage), Ruhezeit |
 | Einschlafgeräusch | Player, Geräusch, automatischer Start, Timer, Ausblenden, Lautstärken, Lampe dimmen |
 
 ## Karte
@@ -76,6 +76,7 @@ grafischen Editor oder in YAML ausblenden:
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # Trägt der grafische Editor ein
 name: Kind A # Optional, statt des Gerätenamens
+show_age: true
 show_actions: true
 show_caregiver: true
 show_sound: true
@@ -198,6 +199,14 @@ Gilt die Empfehlung danach noch, folgt die Nachricht.
 Gleichzeitig wird das Ereignis `schlummer_tired` ausgelöst, auch ohne Empfänger und in der
 Ruhezeit. Es enthält `device_id`, `name`, `type` (`nap` oder `night`), `earliest`,
 `suggested` und `latest`.
+
+### Erinnerung an Gewicht und Größe
+
+Dieselben Empfänger können eine Erinnerung bekommen, wenn die letzte Messung zu lange her
+ist, voreingestellt nach 30 Tagen. Die Zahl der Tage stellst du beim Kind ein, 0 schaltet
+die Erinnerung aus. Sie kommt zwischen 9:00 und 19:00 Uhr und außerhalb der Ruhezeit. In der
+Companion App verschwindet sie nach dem nächsten Eintrag. Bleibt sie unbeachtet, kommt sie
+nach derselben Zeit wieder. Ohne eine erste Messung gibt es keine Erinnerung.
 
 ## Einschlafgeräusch
 
