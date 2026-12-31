@@ -8,12 +8,10 @@ from datetime import date, time
 from typing import Any, Final
 
 from homeassistant.components.notify import (
-    ATTR_DATA,
-    ATTR_MESSAGE,
-    ATTR_TITLE,
     DOMAIN as NOTIFY_DOMAIN,
-    SERVICE_SEND_MESSAGE,
     NotifyEntityFeature,
+    NotifyService,
+    NotifyServiceArgument,
 )
 from homeassistant.const import ATTR_DEVICE_ID, ATTR_ENTITY_ID, ATTR_SUPPORTED_FEATURES
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
@@ -97,11 +95,11 @@ class _Notifier:
         """Send something to one recipient."""
         if (service := self._async_app_service(entity_id)) is not None:
             content: dict[str, Any] = {
-                ATTR_MESSAGE: message,
-                ATTR_DATA: {"tag": self._tag, **data},
+                NotifyServiceArgument.MESSAGE: message,
+                NotifyServiceArgument.DATA: {"tag": self._tag, **data},
             }
             if title is not None:
-                content[ATTR_TITLE] = title
+                content[NotifyServiceArgument.TITLE] = title
             await self.hass.services.async_call(
                 NOTIFY_DOMAIN, service, content, blocking=True
             )
@@ -114,11 +112,14 @@ class _Notifier:
         features = state.attributes.get(ATTR_SUPPORTED_FEATURES, 0) if state else 0
         content = {ATTR_ENTITY_ID: entity_id}
         if features & NotifyEntityFeature.TITLE:
-            content |= {ATTR_TITLE: title, ATTR_MESSAGE: message}
+            content |= {
+                NotifyServiceArgument.TITLE: title,
+                NotifyServiceArgument.MESSAGE: message,
+            }
         else:
-            content[ATTR_MESSAGE] = f"{title}. {message}"
+            content[NotifyServiceArgument.MESSAGE] = f"{title}. {message}"
         await self.hass.services.async_call(
-            NOTIFY_DOMAIN, SERVICE_SEND_MESSAGE, content, blocking=True
+            NOTIFY_DOMAIN, NotifyService.SEND_MESSAGE, content, blocking=True
         )
 
     @callback
