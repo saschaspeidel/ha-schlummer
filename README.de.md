@@ -18,7 +18,7 @@ Dashboards. Alle Daten bleiben bei dir zu Hause.
 
 Die empfohlenen Schlafzeiten sind grobe Orientierungswerte und kein medizinischer Rat.
 
-<img src="docs/card-de.png" alt="Die Karte mit Zustand, großen Schaltflächen und den letzten 7 Tagen" width="390">
+<img src="docs/page-de.png" alt="Die Seite mit dem Verlauf einer Woche und den Einträgen eines Tages" width="720">
 
 ## Installation
 
@@ -114,41 +114,50 @@ Kind gibt es diese Einstellungen:
 Jedes Kind hat eine eigene Adresse, du kannst dir also ein Lesezeichen setzen. Zum Ausblenden
 der Seite bearbeitest du die Seitenleiste in deinem Benutzerprofil.
 
-<img src="docs/page-de.png" alt="Die Seite mit dem Verlauf einer Woche und den Einträgen eines Tages" width="720">
-
 ## Karte
+
+Die Karte ist für dein Dashboard: Sie zeigt, ob das Kind wach ist oder schläft, hat die großen
+Schaltflächen und nennt den nächsten Schlaf oder das voraussichtliche Aufwachen. Ein Tippen
+auf den Namen öffnet die Seite des Kindes mit allem anderen.
+
+<img src="docs/card-de.png" alt="Die Karte mit Zustand, großer Schaltfläche und nächstem Schlaf" width="390">
 
 Die Karte kommt mit der Integration, bei den Dashboard-Ressourcen ist nichts einzutragen.
 Füge einem Dashboard die Karte **Schlummer** hinzu und wähle ein Kind aus. Pro Kind
 brauchst du eine Karte.
 
-- Große Schaltflächen für das, was gerade passiert. Die Dauer einer Unterbrechung lässt
-  sich mit einem Tippen ändern oder die Unterbrechung rückgängig machen, sofort oder später.
-- Die Bezugsperson, die mit dem angemeldeten Benutzer verknüpft ist, ist vorausgewählt.
-  Ein weiteres Tippen ändert sie.
+Die Dauer einer Unterbrechung lässt sich mit einem Tippen ändern oder die Unterbrechung
+rückgängig machen, sofort oder später. Alle Zeiten gelten in der Zeitzone von Home Assistant.
+
+Möchtest du mehr auf dem Dashboard, blendest du diese Bereiche im grafischen Editor oder in
+YAML ein:
+
+- Das Alter und das Einschlafgeräusch mit seinem Timer.
+- Die Bezugspersonen. Wer mit dem angemeldeten Benutzer verknüpft ist, ist vorausgewählt, ein
+  weiteres Tippen ändert die Auswahl. Die Vorauswahl gilt auch, wenn der Bereich ausgeblendet ist.
 - Wachzeit, Nickerchen, Nachtschlaf und Unterbrechungen von heute.
 - Die letzten 7 Tage als Zeitleiste. Wähle einen Tag, um seine Einträge zu sehen, zu
   bearbeiten oder zu löschen.
 - Gewicht und Größe als Graph mit den Perzentilen der WHO.
-- Export eines Zeitraums als CSV, zum Beispiel für die Kinderarztpraxis.
-
-Alle Zeiten gelten in der Zeitzone von Home Assistant. Jeder Bereich lässt sich im
-grafischen Editor oder in YAML ausblenden:
+- Import und Export als CSV, zum Beispiel für die Kinderarztpraxis.
 
 ```yaml
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # Trägt der grafische Editor ein
 name: Anton # Optional, statt des Gerätenamens
-show_age: true
+show_age: false
 show_actions: true
-show_caregiver: true
-show_sound: true
+show_caregiver: false
+show_sound: false
 show_suggestion: true
-show_today: true
-show_history: true
-show_growth: true
-show_export: true
+show_today: false
+show_history: false
+show_growth: false
+show_export: false
 ```
+
+Ein Bereich, der im YAML nicht vorkommt, wird angezeigt. Karten aus der Zeit vor Version 1.7.0
+behalten deshalb alle Bereiche.
 
 ## Entitäten
 

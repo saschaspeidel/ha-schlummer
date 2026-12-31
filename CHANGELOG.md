@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-31
+
+### Added
+
+- A tap on the name in the card opens the page of the child
+
+### Changed
+
+- New cards start compact, with the state, the buttons and the next sleep or the expected
+  wake-up. The other sections can be shown in the editor of the card. Existing cards keep all
+  their sections
+
 ## [1.6.1] - 2026-12-31
 
 ### Changed
@@ -124,6 +136,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.7.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.7.0
 [1.6.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.6.1
 [1.6.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.5.0

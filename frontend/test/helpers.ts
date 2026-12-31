@@ -106,6 +106,7 @@ export function makeHass(language = "en") {
       d2: { name: "Lamp", name_by_user: null },
       d3: { name: "Child 3", name_by_user: "Kind B" },
     },
+    panels: { schlummer: { config: { _panel_custom: { name: "schlummer-page" } } } },
     user: { is_admin: true },
     localize: (key: string) => `[${key}]`,
     loadBackendTranslation: () => Promise.resolve(),

@@ -14,6 +14,7 @@ import "./details";
 import { valueOf } from "./entry-dialog";
 import type { TextKey } from "./localize";
 import { type Clock, addDays, daysBetween } from "./time";
+import { followLink, navigate } from "./navigate";
 import type { HomeAssistant, LiveView, Period, ViewEvent } from "./types";
 
 const TABS = {
@@ -28,13 +29,6 @@ const WEEK = 7;
 const SETTINGS_PATH = `/config/integrations/integration/${DOMAIN}`;
 
 const isTab = (value: string | undefined): value is Tab => value !== undefined && value in TABS;
-
-/** Goes to another address of Home Assistant. Going back leaves the page at once. */
-function navigate(path: string, replace: boolean): void {
-  if (replace) window.history.replaceState(null, "", path);
-  else window.history.pushState(null, "", path);
-  window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace } }));
-}
 
 export class SchlummerPage extends ChildSections {
   /** Set by Home Assistant if there is no room for the sidebar. */
@@ -107,10 +101,7 @@ export class SchlummerPage extends ChildSections {
   }
 
   private readonly follow = (event: MouseEvent): void => {
-    // The browser opens a new tab or window on its own
-    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-    event.preventDefault();
-    navigate((event.currentTarget as HTMLAnchorElement).pathname, true);
+    followLink(event, true);
   };
 
   // --- Earlier weeks --------------------------------------------------------------

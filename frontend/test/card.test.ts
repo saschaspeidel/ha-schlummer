@@ -631,15 +631,81 @@ describe("connection", () => {
 });
 
 describe("dashboard", () => {
+  const compact = {
+    device_id: "d1",
+    show_age: false,
+    show_actions: true,
+    show_caregiver: false,
+    show_sound: false,
+    show_suggestion: true,
+    show_today: false,
+    show_history: false,
+    show_growth: false,
+    show_export: false,
+  };
+  const suggestion = {
+    type: "nap" as const,
+    earliest: "2026-12-02T12:20:00+00:00",
+    suggested: "2026-12-02T12:35:00+00:00",
+    latest: "2026-12-02T13:00:00+00:00",
+    bedtime: null,
+    basis: "habits" as const,
+  };
+  const sound = { minutes: 45, ends_at: null, error: null };
+
   it("offers a card for the entities of a child", async () => {
     await show();
     const [entry] = (window as unknown as { customCards: Record<string, unknown>[] }).customCards;
     const suggest = entry?.getEntitySuggestion as (hass: unknown, id: string) => unknown;
     expect(suggest(mock.hass, "sensor.a")).toEqual({
-      config: { type: "custom:schlummer-card", device_id: "d1" },
+      config: { type: "custom:schlummer-card", ...compact },
     });
     expect(suggest(mock.hass, "light.b")).toBeNull();
-    expect(SchlummerCard.getStubConfig(mock.hass)).toEqual({ device_id: "d1" });
+    expect(SchlummerCard.getStubConfig(mock.hass)).toEqual(compact);
+  });
+
+  it("starts compact as a new card", async () => {
+    await show(SchlummerCard.getStubConfig(makeHass().hass));
+    mock.send(makeView({ suggestion, measurements: [makeMeasurement()], sound }));
+    await settle();
+    const shown = text();
+    expect(shown).toMatch(/Kind A.*Awake.*Fell asleep.*Next sleep/);
+    expect(shown).not.toMatch(/months|Mama|Sound|Today|Last 7 days|CSV/);
+    expect(card.shadowRoot?.querySelector("schlummer-growth")).toBeNull();
+  });
+
+  it("shows everything if the configuration mentions no section, as before", async () => {
+    await show();
+    mock.send(makeView({ suggestion, measurements: [makeMeasurement()], sound }));
+    await settle();
+    expect(text()).toMatch(/months.*Fell asleep.*Mama.*Sound.*Next sleep.*Today.*Last 7 days.*CSV/);
+    expect(card.shadowRoot?.querySelector("schlummer-growth")).not.toBeNull();
+  });
+
+  it("opens the page of the child with a tap on the name", async () => {
+    await show();
+    mock.send(makeView());
+    await settle();
+    const before = window.history.length;
+    const link = card.shadowRoot?.querySelector<HTMLAnchorElement>("h2 a");
+    expect(link?.getAttribute("href")).toBe("/schlummer/d1/today");
+    const moved = vi.fn();
+    window.addEventListener("location-changed", moved, { once: true });
+    link?.click();
+    expect(moved).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe("/schlummer/d1/today");
+    // The way back leads to the dashboard
+    expect(window.history.length).toBe(before + 1);
+  });
+
+  it("shows only the name if the page is missing", async () => {
+    await show();
+    mock.hass.panels = {};
+    card.hass = { ...mock.hass };
+    mock.send(makeView());
+    await settle();
+    expect(card.shadowRoot?.querySelector("h2 a")).toBeNull();
+    expect(text()).toContain("Kind A");
   });
 
   it("rejects an invalid configuration", async () => {

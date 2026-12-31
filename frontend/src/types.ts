@@ -181,6 +181,8 @@ export interface HomeAssistant {
   themes: { darkMode: boolean };
   entities: Record<string, { platform?: string; device_id?: string } | undefined>;
   devices: Record<string, { name?: string | null; name_by_user?: string | null } | undefined>;
+  /** The pages in the sidebar by address. Custom ones tell the name of their element. */
+  panels?: Record<string, { config?: { _panel_custom?: { name?: string } } | null } | undefined>;
   user?: { is_admin: boolean };
   localize(key: string): string;
   loadBackendTranslation(category: string, integration: string): Promise<unknown>;
