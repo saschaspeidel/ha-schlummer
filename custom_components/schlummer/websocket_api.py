@@ -160,6 +160,7 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
             "earliest": _time(overview.wake_up.earliest),
             "expected": _time(overview.wake_up.expected),
             "latest": _time(overview.wake_up.latest),
+            "original": _time(overview.wake_up.original),
         }
         if overview.wake_up
         else None,

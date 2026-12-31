@@ -386,7 +386,8 @@ measurement,2026-12-02,,,,11.4
 - The expected wake-up is also learned from the last 14 days. A nap is compared with the
   same nap of the other days, or with all naps if there are fewer than five. For the night,
   the usual time in the morning counts as much as the length. If the child sleeps longer
-  than usual, only days with even longer sleep count, if there are at least three. With
+  than usual, only days with even longer sleep count, if there are at least three. The card
+  then also shows what was expected when the child fell asleep. With
   fewer than five naps or nights, there is no forecast.
 - The expected bedtime assumes naps as long as those of the last seven days, or one hour
   if fewer than three naps were recorded. If another nap is ahead and

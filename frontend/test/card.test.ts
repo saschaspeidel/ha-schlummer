@@ -97,14 +97,20 @@ describe("state", () => {
       earliest: "2026-12-02T12:15:00+00:00",
       expected: "2026-12-02T12:30:00+00:00",
       latest: "2026-12-02T12:50:00+00:00",
+      original: "2026-12-02T12:26:00+00:00",
     };
     mock.send(makeView({ current, since: current.start, sleeps: [current], wake_up: wakeUp }));
     await settle();
     expect(text()).toContain("Aufwachen in 30 min gegen 13:30");
     expect(text()).toContain("Möglich von 13:15 bis 13:50");
+    expect(text()).not.toContain("ursprünglich");
     await vi.advanceTimersByTimeAsync(31 * 60_000);
     await settle();
     expect(text()).toContain("Aufwachen Jederzeit gegen 13:30");
+    const changed = { ...wakeUp, original: "2026-12-02T12:10:00+00:00" };
+    mock.send(makeView({ current, since: current.start, sleeps: [current], wake_up: changed }));
+    await settle();
+    expect(text()).toContain("gegen 13:30 ursprünglich 13:10 Möglich von");
   });
 
   it("shows the age, in years only from the first birthday on", async () => {

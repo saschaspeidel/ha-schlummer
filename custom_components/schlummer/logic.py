@@ -605,6 +605,8 @@ class WakeForecast:
     earliest: datetime
     expected: datetime
     latest: datetime
+    # What was expected when the child fell asleep
+    original: datetime
 
 
 def forecast_wake(
@@ -617,12 +619,13 @@ def forecast_wake(
     """
     if not phases or phases[-1].end is not None:
         return None
-    if phases[-1].sleep_type is SleepType.NIGHT:
-        start, lengths = _usual_nights(phases, settings, tz, now)
-    else:
-        start, lengths = phases[-1].start, _usual_naps(phases, tz, now)
+    start, lengths = _usual_lengths(phases, settings, tz, now)
     if len(lengths) < HABIT_MINIMUM:
         return None
+    # Calculated again instead of stored, so it follows a corrected start. The days
+    # back then include all of the current ones, so there are enough of them.
+    _, first_lengths = _usual_lengths(phases, settings, tz, start)
+    original = start + _quantile(sorted(first_lengths), 0.5)
 
     lengths.sort()
     longer = [length for length in lengths if length > now - start]
@@ -635,7 +638,17 @@ def forecast_wake(
         expected=start + expected,
         latest=start
         + max(_quantile(lengths, 1 - HABIT_OUTLIERS), expected + HABIT_MARGIN),
+        original=original,
     )
+
+
+def _usual_lengths(
+    phases: Sequence[SleepPhase], settings: ChildSettings, tz: tzinfo, now: datetime
+) -> tuple[datetime, list[timedelta]]:
+    """Return when the running sleep began, and how long such sleep usually lasts."""
+    if phases[-1].sleep_type is SleepType.NIGHT:
+        return _usual_nights(phases, settings, tz, now)
+    return phases[-1].start, _usual_naps(phases, tz, now)
 
 
 def _usual_nights(
