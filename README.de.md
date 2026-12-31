@@ -138,7 +138,7 @@ grafischen Editor oder in YAML ausblenden:
 ```yaml
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # Trägt der grafische Editor ein
-name: Kind A # Optional, statt des Gerätenamens
+name: Anton # Optional, statt des Gerätenamens
 show_age: true
 show_actions: true
 show_caregiver: true
@@ -210,7 +210,7 @@ Die Aktionen für Schlaf und Messwerte geben auf Wunsch den Eintrag als Antwort 
 ## Beispiele
 
 Die Entitäts-IDs hängen vom Namen des Kindes und von der Sprache von Home Assistant ab.
-Hier heißen die Kinder „Kind A“ und „Kind B“, die Sprache ist Deutsch.
+Hier heißen die Kinder „Anton“ und „Paula“, die Sprache ist Deutsch.
 
 ### Türklingel stumm, solange ein Kind schläft
 
@@ -220,15 +220,15 @@ mode: queued
 triggers:
   - trigger: state
     entity_id:
-      - binary_sensor.kind_a_schlaft
-      - binary_sensor.kind_b_schlaft
+      - binary_sensor.anton_schlaft
+      - binary_sensor.paula_schlaft
     to: ["on", "off"]
 actions:
   - if:
       - condition: state
         entity_id:
-          - binary_sensor.kind_a_schlaft
-          - binary_sensor.kind_b_schlaft
+          - binary_sensor.anton_schlaft
+          - binary_sensor.paula_schlaft
         match: any
         state: "on"
     then:
@@ -254,7 +254,7 @@ actions:
     target:
       entity_id: light.flur
     data:
-      brightness_pct: "{{ 10 if is_state('binary_sensor.kind_a_schlaft', 'on') else 100 }}"
+      brightness_pct: "{{ 10 if is_state('binary_sensor.anton_schlaft', 'on') else 100 }}"
 ```
 
 ### Saugroboter startet nur, wenn niemand schläft
@@ -268,8 +268,8 @@ triggers:
     at: "10:00:00"
 actions:
   - wait_template: >
-      {{ is_state('binary_sensor.kind_a_schlaft', 'off')
-         and is_state('binary_sensor.kind_b_schlaft', 'off') }}
+      {{ is_state('binary_sensor.anton_schlaft', 'off')
+         and is_state('binary_sensor.paula_schlaft', 'off') }}
     timeout: "04:00:00"
     continue_on_timeout: false
   - action: vacuum.start
