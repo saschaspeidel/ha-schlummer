@@ -17,7 +17,7 @@ All data stays at home.
 
 The suggested sleep times are rough guidance, not medical advice.
 
-<img src="docs/card.png" alt="The card with the state, large buttons and the last 7 days" width="390">
+<img src="docs/page.png" alt="The page with the history of a week and the entries of a day" width="720">
 
 ## Installation
 
@@ -112,39 +112,48 @@ exist per child:
 Every child has an address of its own, so you can bookmark it. To hide the page, edit the
 sidebar in your user profile.
 
-<img src="docs/page.png" alt="The page with the history of a week and the entries of a day" width="720">
-
 ## Card
+
+The card is for your dashboard: it shows if the child is awake or asleep, has the large
+buttons and tells the next sleep or the expected wake-up. A tap on the name opens the page of
+the child with everything else.
+
+<img src="docs/card.png" alt="The card with the state, a large button and the next sleep" width="390">
 
 The card comes with the integration, there is nothing to add to the dashboard
 resources. Add the card **Schlummer** to a dashboard and select a child. Use one card
 per child.
 
-- Large buttons for what happens now. The length of an interruption can be changed or
-  the interruption undone with one tap, right away or later.
-- The caregiver linked to the signed-in user is preselected. Another tap changes it.
+The length of an interruption can be changed or the interruption undone with one tap, right
+away or later. All times are in the time zone of Home Assistant.
+
+If you want more on the dashboard, show these sections in the visual editor or in YAML:
+
+- The age, and the sound to fall asleep with its timer.
+- The caregivers. The one linked to the signed-in user is preselected, another tap changes it.
+  The preselection also applies while the section is hidden.
 - Time awake, naps, night sleep and interruptions of today.
 - The last 7 days as a timeline. Select a day to see, edit or delete its entries.
 - Weight and height as a chart with the percentiles of the WHO.
-- Export of a period as CSV, for example for the pediatrician.
-
-All times are in the time zone of Home Assistant. Every section can be hidden in the
-visual editor or in YAML:
+- Import and export as CSV, for example for the pediatrician.
 
 ```yaml
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # The visual editor fills it in
 name: Anton # Optional, instead of the name of the device
-show_age: true
+show_age: false
 show_actions: true
-show_caregiver: true
-show_sound: true
+show_caregiver: false
+show_sound: false
 show_suggestion: true
-show_today: true
-show_history: true
-show_growth: true
-show_export: true
+show_today: false
+show_history: false
+show_growth: false
+show_export: false
 ```
+
+A section that the YAML does not mention is shown. Cards from before version 1.7.0 therefore
+keep all their sections.
 
 ## Entities
 
