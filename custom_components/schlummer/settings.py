@@ -7,6 +7,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, time, timedelta
+from enum import StrEnum
 from typing import Any, Self
 
 from .const import (
@@ -27,6 +28,7 @@ from .const import (
     CONF_NOTIFY_QUIET_START,
     CONF_NOTIFY_RECIPIENTS,
     CONF_SEX,
+    CONF_SOUND_AFTER_MINUTES,
     CONF_SOUND_AUTOMATIC,
     CONF_SOUND_FADE_MINUTES,
     CONF_SOUND_LIGHT,
@@ -34,6 +36,7 @@ from .const import (
     CONF_SOUND_MEDIA,
     CONF_SOUND_MINUTES,
     CONF_SOUND_PLAYER,
+    CONF_SOUND_UNTIL_WAKE,
     CONF_SOUND_VOLUME,
     CONF_SOUND_VOLUME_MAX,
     CONF_SOUND_VOLUME_NIGHT,
@@ -90,6 +93,15 @@ class NotificationSettings:
         return local_time >= self.quiet_start or local_time < self.quiet_end
 
 
+class UntilWake(StrEnum):
+    """When the sound lasts until the child gets up."""
+
+    NEVER = "never"
+    # Only during the night sleep
+    NIGHT = "night"
+    ALWAYS = "always"
+
+
 @dataclass(frozen=True, kw_only=True, slots=True)
 class SoundSettings:
     """What to play where. Volumes are between 0 and 1."""
@@ -98,7 +110,11 @@ class SoundSettings:
     media_id: str
     media_type: str
     automatic: bool
+    # Until the sound stops, unless the child falls asleep before
     duration: timedelta
+    # From falling asleep on. None leaves the timer as it is.
+    after: timedelta | None
+    until_wake: UntilWake
     fade: timedelta
     volume: float
     volume_night: float
@@ -106,6 +122,12 @@ class SoundSettings:
     light: str | None
     # In percent
     light_brightness: int
+
+    def lasts_until_wake(self, is_night: bool) -> bool:
+        """Return if the sound goes on until the child gets up."""
+        return self.until_wake is UntilWake.ALWAYS or (
+            is_night and self.until_wake is UntilWake.NIGHT
+        )
 
 
 def _notifications(config: Mapping[str, Any]) -> NotificationSettings:
@@ -132,6 +154,7 @@ def _sound(config: Mapping[str, Any]) -> SoundSettings | None:
     if CONF_SOUND_PLAYER not in config or CONF_SOUND_MEDIA not in config:
         return None
     media = config[CONF_SOUND_MEDIA]
+    after = config.get(CONF_SOUND_AFTER_MINUTES)
     maximum = config[CONF_SOUND_VOLUME_MAX] / 100
     return SoundSettings(
         player=config[CONF_SOUND_PLAYER],
@@ -139,6 +162,9 @@ def _sound(config: Mapping[str, Any]) -> SoundSettings | None:
         media_type=media["media_content_type"],
         automatic=config[CONF_SOUND_AUTOMATIC],
         duration=timedelta(minutes=config[CONF_SOUND_MINUTES]),
+        # Both are missing before version 1.8
+        after=timedelta(minutes=after) if after is not None else None,
+        until_wake=UntilWake(config.get(CONF_SOUND_UNTIL_WAKE, UntilWake.NEVER)),
         fade=timedelta(minutes=config[CONF_SOUND_FADE_MINUTES]),
         volume=min(config[CONF_SOUND_VOLUME] / 100, maximum),
         volume_night=min(config[CONF_SOUND_VOLUME_NIGHT] / 100, maximum),

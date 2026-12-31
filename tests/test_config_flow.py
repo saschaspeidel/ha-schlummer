@@ -133,8 +133,10 @@ async def test_add_child(
         "notify_recipients": [],
         "notify_lead_minutes": 15,
         "notify_measurement_days": 30,
-        "sound_automatic": False,
-        "sound_minutes": 45,
+        "sound_automatic": True,
+        "sound_minutes": 60,
+        "sound_after_minutes": 10,
+        "sound_until_wake": "never",
         "sound_fade_minutes": 0,
         "sound_volume": 15,
         "sound_volume_night": 10,
@@ -351,7 +353,18 @@ async def test_notifications_and_sound(
     )
     assert result["step_id"] == "sound"
     await submit(hass, result, sound)
-    data = entry.subentries["child-a"].data
+    child = entry.subentries["child-a"]
+    data = child.data
+    # A child from before version 1.8 only has the timer
+    old = {
+        key: value
+        for key, value in data.items()
+        if key not in ("sound_after_minutes", "sound_until_wake")
+    }
+    hass.config_entries.async_update_subentry(
+        entry, child, data={**old, "sound_minutes": 25}
+    )
+    await hass.async_block_till_done()
     assert data["notify_recipients"] == [phone.id, "notify.without_registry"]
     assert (data["sound_player"], data["sound_light"]) == (player.id, "light.lamp")
 
@@ -369,6 +382,8 @@ async def test_notifications_and_sound(
     assert "sound_player" not in values
     assert values["sound_light"] == "light.lamp"
     assert values["sound_media"] == MEDIA
+    # Saving the form does not change how long the sound plays
+    assert values["sound_after_minutes"] == 25
 
 
 @pytest.mark.parametrize(

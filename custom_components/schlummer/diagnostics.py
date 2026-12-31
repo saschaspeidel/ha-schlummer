@@ -42,6 +42,7 @@ def _child(manager: ChildManager) -> dict[str, Any]:
         "caregivers": len(settings.caregivers),
         "notifications": settings.notifications.enabled,
         "recipients": len(settings.notifications.recipients),
+        "settling": manager.settling is not None,
         "sound": settings.sound is not None,
         "sound_playing": manager.sound.session is not None,
         "sound_error": manager.sound.error,
@@ -58,6 +59,11 @@ def _phase(phase: SleepPhase) -> dict[str, Any]:
         "type": phase.sleep_type.value,
         "start": phase.start.isoformat(),
         "end": phase.end.isoformat() if phase.end else None,
+        "settling_minutes": (
+            (phase.start - phase.laid_down).total_seconds() / 60
+            if phase.laid_down
+            else None
+        ),
         "interruptions": [
             item.duration.total_seconds() for item in phase.interruptions
         ],

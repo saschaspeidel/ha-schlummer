@@ -113,6 +113,7 @@ def _sound(sound: SoundPlayer) -> dict[str, Any] | None:
         return None
     return {
         "ends_at": _time(sound.session.ends_at) if sound.session else None,
+        "until_wake": sound.session is not None and sound.session.until_wake,
         "minutes": sound.settings.duration.total_seconds() / 60,
         "error": sound.error,
     }
@@ -145,6 +146,14 @@ def _snapshot(manager: ChildManager, user_id: str) -> dict[str, Any]:
         "now": _time(dt_util.utcnow()),
         "current": overview.current.as_dict() if overview.current else None,
         "since": _time(overview.since),
+        # Somebody puts the child to bed, but it does not sleep yet
+        "settling": {
+            "since": _time(overview.settling.since),
+            "caregiver_id": overview.settling.caregiver_id,
+            "is_decided": overview.settling.is_decided,
+        }
+        if overview.settling
+        else None,
         "last_night": _night(overview.last_night),
         "suggestion": {
             "type": suggestion.sleep_type.value,

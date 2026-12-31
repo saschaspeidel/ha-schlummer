@@ -43,6 +43,7 @@ CONF_NOTIFY_QUIET_END: Final = "notify_quiet_end"
 CONF_NOTIFY_QUIET_START: Final = "notify_quiet_start"
 CONF_NOTIFY_RECIPIENTS: Final = "notify_recipients"
 
+CONF_SOUND_AFTER_MINUTES: Final = "sound_after_minutes"
 CONF_SOUND_AUTOMATIC: Final = "sound_automatic"
 CONF_SOUND_FADE_MINUTES: Final = "sound_fade_minutes"
 CONF_SOUND_LIGHT: Final = "sound_light"
@@ -50,6 +51,7 @@ CONF_SOUND_LIGHT_BRIGHTNESS: Final = "sound_light_brightness"
 CONF_SOUND_MEDIA: Final = "sound_media"
 CONF_SOUND_MINUTES: Final = "sound_minutes"
 CONF_SOUND_PLAYER: Final = "sound_player"
+CONF_SOUND_UNTIL_WAKE: Final = "sound_until_wake"
 CONF_SOUND_VOLUME: Final = "sound_volume"
 CONF_SOUND_VOLUME_MAX: Final = "sound_volume_max"
 CONF_SOUND_VOLUME_NIGHT: Final = "sound_volume_night"
@@ -65,8 +67,9 @@ DEFAULT_NOTIFY_LEAD_MINUTES: Final = 15
 DEFAULT_NOTIFY_MEASUREMENT_DAYS: Final = 30
 
 # Volumes in percent. They start low, as nobody knows how loud a player is.
+DEFAULT_SOUND_AFTER_MINUTES: Final = 10
 DEFAULT_SOUND_LIGHT_BRIGHTNESS: Final = 10
-DEFAULT_SOUND_MINUTES: Final = 45
+DEFAULT_SOUND_MINUTES: Final = 60
 DEFAULT_SOUND_VOLUME: Final = 15
 DEFAULT_SOUND_VOLUME_MAX: Final = 30
 DEFAULT_SOUND_VOLUME_NIGHT: Final = 10

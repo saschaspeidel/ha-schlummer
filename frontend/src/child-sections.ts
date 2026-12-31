@@ -61,18 +61,22 @@ export abstract class ChildSections extends ChildElement {
 
   protected renderState(view: LiveView, clock: Clock, name: unknown, showsAge = true) {
     const { t, now } = this;
-    const { current, since } = view;
+    const { current, settling, since: lastChange } = view;
+    // Putting to bed has a clock of its own, which matters more at that time
+    const since = settling?.since ?? lastChange;
+    const [icon, state] = current
+      ? (["mdi:sleep", "asleep"] as const)
+      : settling
+        ? (["mdi:bed-clock", "settling"] as const)
+        : (["mdi:white-balance-sunny", "awake"] as const);
     const count = current?.interruptions.length ?? 0;
     return html`
       <header>
         <h2>${name}</h2>
         ${showsAge ? this.renderAge(view, clock) : nothing}
         <div class="state">
-          <ha-icon
-            icon=${current ? "mdi:sleep" : "mdi:white-balance-sunny"}
-            aria-hidden="true"
-          ></ha-icon>
-          <span class="name" role="status">${t(current ? "asleep" : "awake")}</span>
+          <ha-icon icon=${icon} aria-hidden="true"></ha-icon>
+          <span class="name" role="status">${t(state)}</span>
           ${
             since
               ? html`<span class="time">${formatDuration((now - Date.parse(since)) / 1000)}</span>`
@@ -81,6 +85,11 @@ export abstract class ChildSections extends ChildElement {
         </div>
         <p class="secondary">
           ${since ? t("since", { time: clock.time(since) }) : t("noData")}
+          ${
+            settling && lastChange
+              ? html`· ${t("awakeSince", { time: clock.time(lastChange) })}`
+              : nothing
+          }
           ${
             current && count > 0
               ? html`
@@ -99,9 +108,25 @@ export abstract class ChildSections extends ChildElement {
     const { current } = view;
     if (!current) {
       return html`
-        <button class="big primary" @click=${this.startSleep}>
-          <ha-icon icon="mdi:sleep" aria-hidden="true"></ha-icon>${t("sleepStarted")}
-        </button>
+        <div class="pair">
+          ${
+            view.settling
+              ? html`
+                  <button class="big" @click=${() => this.tap("cancel_settling")}>
+                    <ha-icon icon="mdi:close-circle-outline" aria-hidden="true"></ha-icon>
+                    ${t("cancelSettling")}
+                  </button>
+                `
+              : html`
+                  <button class="big" @click=${() => this.begin("lay_down")}>
+                    <ha-icon icon="mdi:bed-outline" aria-hidden="true"></ha-icon>${t("layDown")}
+                  </button>
+                `
+          }
+          <button class="big primary" @click=${() => this.begin("start_sleep")}>
+            <ha-icon icon="mdi:sleep" aria-hidden="true"></ha-icon>${t("sleepStarted")}
+          </button>
+        </div>
       `;
     }
     const last = current.interruptions.at(-1);
@@ -159,12 +184,14 @@ export abstract class ChildSections extends ChildElement {
   protected renderCaregivers(view: LiveView) {
     const { t } = this;
     if (view.caregivers.length === 0) return nothing;
-    const { current } = view;
+    const { current, settling } = view;
     const selected = current
       ? current.caregiver_id
-      : this.chosenCaregiver === undefined
-        ? view.preselected_caregiver
-        : this.chosenCaregiver;
+      : settling?.is_decided
+        ? settling.caregiver_id
+        : this.chosenCaregiver === undefined
+          ? view.preselected_caregiver
+          : this.chosenCaregiver;
     return html`
       <section aria-labelledby="caregiver">
         <h3 id="caregiver">${t("caregiver")}</h3>
@@ -212,7 +239,15 @@ export abstract class ChildSections extends ChildElement {
         <div class="row">
           <div>
             ${title}
-            <p>${remaining > 0 ? t("soundRemaining", { duration }) : t("soundStopping")}</p>
+            <p>
+              ${
+                remaining <= 0
+                  ? t("soundStopping")
+                  : sound.until_wake
+                    ? t("soundUntilWake")
+                    : t("soundRemaining", { duration })
+              }
+            </p>
           </div>
           <button class="stop" @click=${() => this.tap("stop_sound")}>
             <ha-icon icon="mdi:stop" aria-hidden="true"></ha-icon>${t("stopSound")}
@@ -473,6 +508,10 @@ export abstract class ChildSections extends ChildElement {
         : count === 1
           ? t("interruptionCountOne")
           : t("interruptionCount", { count }),
+      phase.laid_down &&
+        t("settled", {
+          duration: formatDuration((Date.parse(phase.start) - Date.parse(phase.laid_down)) / 1000),
+        }),
       phase.location && t(phase.location),
       phase.caregiver_label,
     ].filter(Boolean);

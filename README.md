@@ -6,12 +6,14 @@ Schlummer records the sleep of your children in Home Assistant, suggests when th
 sleep is due and shows everything on a page of its own and in a card for your dashboards.
 All data stays at home.
 
-- One tap for falling asleep, an interruption and getting up, made for one hand at night
+- One tap for laying down, falling asleep, an interruption and getting up, made for one hand at
+  night
 - Several children and several caregivers, live on every device
 - A page in the sidebar with the whole history, a card for the dashboard
 - Expected time to wake up, for naps and for the night
 - Suggested next sleep and bedtime, learned from the last 14 days, or based on the age at first
-- Message before a child gets tired, sound to fall asleep with a timer
+- Message before a child gets tired, sound to fall asleep that starts with laying
+  down, for the whole night if you like
 - Weight and height with the percentiles of the WHO, export as CSV
 - A binary sensor **Asleep** for your own automations
 
@@ -88,15 +90,33 @@ exist per child:
 | Field | Meaning |
 | --- | --- |
 | Media player | Home Assistant must be able to set the volume of the player. |
-| Sound | An audio file from the media of Home Assistant. If the player cannot repeat, it should be as long as the timer. |
-| Start automatically with "Fell asleep" | Otherwise, start the sound in the card or with the action "start_sound". Default: off. |
-| Timer | Afterwards the sound stops, and the previous volume is restored. Default: 45 min. |
+| Sound | An audio file from the media of Home Assistant. If the player cannot repeat, the sound ends with the file. |
+| Start automatically | Starts the sound with "Lay down", or with "Fell asleep" if you skip "Lay down". Otherwise, start it in the card or with the action "start_sound". Default: on. |
+| Longest duration | The sound plays for this long at most if nobody taps "Fell asleep" or "Did not work". Afterwards, the previous volume is restored. Default: 60 min. |
+| Go on after falling asleep | From "Fell asleep" on. 0 stops the sound right away. A timer that you choose in the card has priority. Default: 10 min. |
+| Go on until getting up | Never, only for night sleep, or for every sleep. Applies instead of the time after falling asleep. The sound ends with "Got up", after 16 hours at the latest. Default: never. |
 | Fade out | The sound gets quieter this long before the end. 0 turns the fading off. Default: 0 min. |
 | Volume during the day | Used when the sound starts outside of the night. Default: 15 %. |
 | Volume at night | Used when the sound starts in the night of the child. Default: 10 %. |
 | Maximum volume | If somebody turns up the player during the sound, Schlummer sets it back to this value. Default: 30 %. |
 | Light to dim at night | Optional. Dimmed when the sound starts at night. A light that is off stays off. |
 | Brightness of the light | The light is dimmed to this value. Default: 10 %. |
+
+## Putting to bed
+
+Three buttons accompany falling asleep, in the card and on the page. You do not need a media
+player for that.
+
+1. **Lay down** begins to put the child to bed and, if set up, starts the
+   [sound](#sound-to-fall-asleep). The child still counts as awake, and the card shows how long it
+   has taken so far.
+2. **Fell asleep** starts the sleep. Schlummer remembers how long it took to fall asleep and
+   shows it with the entry. The sound goes on for as long as you have set.
+3. **Did not work** stops both without recording any sleep.
+
+**Lay down** is optional: you can always tap **Fell asleep** right away. If you forget the
+second tap, it ends after three hours without an entry. When the child was laid down can be
+added, changed and removed in every entry.
 
 ## Page
 
@@ -118,7 +138,7 @@ The card is for your dashboard: it shows if the child is awake or asleep, has th
 buttons and tells the next sleep or the expected wake-up. A tap on the name opens the page of
 the child with everything else.
 
-<img src="docs/card.png" alt="The card with the state, a large button and the next sleep" width="390">
+<img src="docs/card.png" alt="The card with the state, the large buttons and the next sleep" width="390">
 
 The card comes with the integration, there is nothing to add to the dashboard
 resources. Add the card **Schlummer** to a dashboard and select a child. Use one card
@@ -161,10 +181,12 @@ Every child is a device with these entities:
 
 - **Asleep**, a binary sensor for your own automations. It stays on during an
   interruption and turns off when the child gets up.
-- Buttons for **Fell asleep**, **Interruption** and **Got up**.
+- **Settling**, a binary sensor. It is on from "Lay down" to "Fell asleep" or "Did not work", with
+  the start as an attribute. "Asleep" stays off meanwhile.
+- Buttons for **Lay down**, **Did not work**, **Fell asleep**, **Interruption** and **Got up**.
 - Sensors for the state, awake or asleep since, the next suggested sleep, the expected
   bedtime, the expected wake-up while the child is asleep, the time awake and the naps of today, the
-  last night, and who last put the child to bed.
+  last night, how long it last took to fall asleep, and who last put the child to bed.
 - The sensor for the time awake of today changes every minute. In new installations it is
   disabled, and you can enable it in the settings of the entity.
 - Sensors for the latest **weight** and **height**, with the day of the measurement as an
@@ -174,7 +196,8 @@ Every child is a device with these entities:
 
 | Action | Purpose |
 | --- | --- |
-| `schlummer.start_sleep`, `add_interruption`, `undo_interruption`, `end_sleep` | Record what happens now |
+| `schlummer.lay_down`, `cancel_settling` | Begin to put the child to bed, or stop without any sleep |
+| `start_sleep`, `add_interruption`, `undo_interruption`, `end_sleep` | Record what happens now |
 | `create_sleep`, `update_sleep`, `delete_sleep` | Add, change and delete sleep phases afterwards |
 | `create_measurement`, `update_measurement`, `delete_measurement` | Manage weight and height |
 | `start_sound`, `stop_sound` | Control the sound |
@@ -187,7 +210,8 @@ The actions for sleep and measurements return the entry if you ask for a respons
 | Field | Used by | Meaning |
 | --- | --- | --- |
 | `device_id` | all | Required. The child, as a device. |
-| `caregiver` | `start_sleep` | Name of the person who put the child to bed. Leave it out to choose the person linked to the user. |
+| `caregiver` | `lay_down` | Name of the person who puts the child to bed. Leave it out to choose the person linked to the user. |
+| `caregiver` | `start_sleep` | Name of the person who put the child to bed. Without it, the one from laying down applies, or else the person linked to the user. |
 | `caregiver` | `create_sleep`, `update_sleep` | Name of the person who put the child to bed. An empty text clears the field. |
 | `duration` | `add_interruption` | Duration in minutes. Without it, the default of the child applies. |
 | `duration` | `start_sound` | Time until the stop in minutes. Without it, the setting of the child applies. |
@@ -197,6 +221,7 @@ The actions for sleep and measurements return the entry if you ask for a respons
 | `type` | `create_sleep` | Without a type, it follows from the start and the night of the child. |
 | `type` | `update_sleep` | Nap or night sleep. |
 | `end` | `create_sleep`, `update_sleep` | When the child got up. Without an end, the sleep is still running. |
+| `laid_down` | `create_sleep`, `update_sleep` | When somebody began to put the child to bed. It tells how long it took to fall asleep. An empty text clears the field. |
 | `interruptions` | `create_sleep`, `update_sleep` | List of interruptions, each with a time and a duration in minutes. It replaces the existing list. |
 | `note` | `create_sleep`, `update_sleep` | Any text, up to 1000 characters. |
 | `location` | `create_sleep` | Where the child slept. Without it, in bed. |
@@ -290,11 +315,11 @@ children. Create a new dashboard, open its raw configuration editor and paste th
 
 Schlummer can tell several recipients before the suggested sleep. There is at most one
 message per suggestion. In the companion app, the message has a button **Fell asleep**
-and disappears as soon as the child sleeps. During the quiet hours nothing is sent. If
+and disappears as soon as you lay the child down or it sleeps. During the quiet hours nothing is sent. If
 the suggestion is still valid afterwards, the message follows.
 
 At the same time, the event `schlummer_tired` is fired, even without recipients and
-during quiet hours. Its data are `device_id`, `name`, `type` (`nap` or `night`),
+during quiet hours, but not while somebody puts the child to bed. Its data are `device_id`, `name`, `type` (`nap` or `night`),
 `earliest`, `suggested` and `latest`.
 
 ### Reminder for weight and height
@@ -310,14 +335,18 @@ there is no reminder.
 Select a media player and an audio file from the media of Home Assistant in the settings
 of the child. No sounds are included.
 
-- The sound starts from the card, with the action `start_sound`, or automatically when the
-  child falls asleep. The timer stops it, also after a restart of Home Assistant.
+- The sound starts automatically with **Lay down**, from the card or with the action
+  `start_sound`. If you skip **Lay down**, it starts with **Fell asleep**.
+- After **Fell asleep**, it goes on for as long as you have set, or until the child gets up.
+  **Did not work** stops it right away. If nobody taps, it stops after the longest duration.
+  All of this also works after a restart of Home Assistant.
+- If the sound has already ended when the child falls asleep, it does not start again.
 - Schlummer sets the volume before it plays anything and never above the maximum. If
   somebody turns the player up during the sound, it is set back. A player whose volume
   cannot be set is not used.
 - Afterwards the previous volume returns, but only once the player has really stopped.
-- If the player can repeat, the file is repeated. Otherwise use a file as long as the
-  timer.
+- If the player can repeat, the file is repeated. Otherwise the sound ends with the
+  file, so choose a long one.
 - At night, a quieter volume applies, and a light that is on can be dimmed. A light that
   is off stays off.
 - If the player does not stop, the card and the action tell you. Schlummer tries it again
@@ -366,6 +395,7 @@ import function and select the comma.
 | `caregiver`, `note` | Free text. An apostrophe in front of `=`, `+`, `-` or `@` keeps spreadsheets from running it as a formula |
 | `weight_kg`, `height_cm` | Measured values with a decimal point |
 | `weight_percentile`, `height_percentile` | Calculated, empty without the sex or after five years |
+| `laid_down` | When the child was laid down, empty if unknown |
 
 The card offers the file as a download with a link that is only valid for the signed-in
 user and expires after 30 seconds. Schlummer never stores an export on the server.

@@ -8,7 +8,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 from enum import Enum
-from typing import Any, Final, TypedDict, Unpack
+from typing import Any, Final, Self, TypedDict, Unpack
 import uuid
 
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
@@ -40,6 +40,7 @@ from .models import (
     SleepPhase,
     SleepType,
 )
+from .runtime import RuntimeStore
 from .settings import Caregiver, ChildSettings
 from .sounds import SoundPlayer
 from .storage import ChildStore
@@ -54,6 +55,9 @@ DEFAULT_LOCATION: Final = SleepLocation.BED
 # The time awake grows without any change to the records
 REFRESH_INTERVAL: Final = timedelta(minutes=1)
 
+# Afterwards, somebody has forgotten to say how it went
+SETTLING_LIMIT: Final = timedelta(hours=3)
+SETTLING_KEY: Final = "settling"
 
 # Kilograms and centimeters. Wide enough for every child, but narrow enough to
 # notice grams or meters.
@@ -76,6 +80,7 @@ class PhaseChanges(TypedDict, total=False):
     sleep_type: SleepType
     start: datetime
     end: datetime | None
+    laid_down: datetime | None
     interruptions: tuple[Interruption, ...]
     note: str | None
     location: SleepLocation | None
@@ -91,12 +96,47 @@ class MeasurementChanges(TypedDict, total=False):
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
+class Settling:
+    """Somebody is putting the child to bed. It still counts as awake.
+
+    Kept as a note, not as a record: it ends with a sleep phase or with nothing.
+    """
+
+    since: datetime
+    # Who puts the child to bed
+    caregiver_id: str | None = None
+    # False if nobody has said it and the user is unknown, such as an automation.
+    # The one who records the sleep fills the gap then.
+    is_decided: bool = False
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the note for the storage."""
+        return {
+            "since": self.since.isoformat(),
+            "caregiver_id": self.caregiver_id,
+            "is_decided": self.is_decided,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Self:
+        """Create it from the storage."""
+        return cls(
+            since=datetime.fromisoformat(data["since"]),
+            caregiver_id=data["caregiver_id"],
+            is_decided=data["is_decided"],
+        )
+
+
+@dataclass(frozen=True, kw_only=True, slots=True)
 class Overview:
     """Current results of the sleep logic."""
 
     current: SleepPhase | None
     # Start of the current phase, or end of the last one
     since: datetime | None
+    settling: Settling | None
+    # How long it took to fall asleep the last time somebody recorded it
+    last_settling: timedelta | None
     today: DaySummary
     last_night: NightSummary | None
     last_caregiver: str | None
@@ -126,6 +166,8 @@ class ChildManager:
         self.growth_reference = growth_reference
         self._store = ChildStore(hass, child_id)
         self._listeners: set[CALLBACK_TYPE] = set()
+        self._runtime: RuntimeStore | None = None
+        self.settling: Settling | None = None
         self.overview = self._create_overview()
         self.sound = SoundPlayer(
             hass,
@@ -140,9 +182,13 @@ class ChildManager:
         """Return the current records."""
         return self._store.records
 
-    async def async_start(self) -> CALLBACK_TYPE:
+    async def async_start(self, runtime: RuntimeStore) -> CALLBACK_TYPE:
         """Load the records. Returns a function that stops the updates."""
         await self._store.async_load()
+        self._runtime = runtime
+        if note := runtime.async_get(self.child_id, SETTLING_KEY):
+            self.settling = Settling.from_dict(note)
+        self._async_check_settling()
         self.overview = self._create_overview()
         return async_track_time_interval(
             self.hass, self._async_refresh, REFRESH_INTERVAL
@@ -173,18 +219,63 @@ class ChildManager:
 
     # --- Changes --------------------------------------------------------------
 
+    async def async_lay_down(
+        self, user_id: str | None, caregiver: str | Unset | None = UNSET
+    ) -> None:
+        """Begin to put the child to bed. It counts as awake until it sleeps.
+
+        If that has begun already, only an explicit caregiver changes something.
+        """
+        if self.overview.current is not None:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="already_asleep"
+            )
+        begins = self.settling is None
+        if caregiver is not UNSET:
+            chosen = self._resolve_caregiver(caregiver)
+        elif begins:
+            chosen = self._async_caregiver_of_user(user_id)
+        else:
+            return
+        self._async_set_settling(
+            Settling(
+                since=self.settling.since if self.settling else dt_util.utcnow(),
+                caregiver_id=chosen.caregiver_id if chosen else None,
+                is_decided=chosen is not None or caregiver is not UNSET,
+            )
+        )
+        self._async_refresh()
+        if begins:
+            # Runs in the background. Problems with the player end there.
+            self.sound.async_start_automatically()
+
+    async def async_cancel_settling(self) -> None:
+        """Give up putting the child to bed. Nothing is recorded.
+
+        A second tap does nothing, like one after the child fell asleep.
+        """
+        if self.settling is None:
+            return
+        self._async_set_settling(None)
+        self._async_refresh()
+        self.sound.async_stop_in_background()
+
     async def async_start_sleep(
         self, user_id: str | None, caregiver: str | Unset | None = UNSET
     ) -> SleepPhase:
         """Start a sleep phase. A running one is returned unchanged.
 
-        Without an explicit caregiver, the one linked to the user is chosen.
+        Without an explicit caregiver, it is the one who put the child to bed, or
+        else the one linked to the user.
         """
         now = dt_util.utcnow()
+        settling = self.settling
         chosen = (
-            self._async_caregiver_of_user(user_id)
-            if caregiver is UNSET
-            else self._resolve_caregiver(caregiver)
+            self._resolve_caregiver(caregiver)
+            if caregiver is not UNSET
+            else self._caregiver_of(settling)
+            if settling and settling.is_decided
+            else self._async_caregiver_of_user(user_id)
         )
 
         started = False
@@ -197,6 +288,7 @@ class ChildManager:
                 phase_id=uuid.uuid4().hex,
                 sleep_type=self.classify(now),
                 start=now,
+                laid_down=min(settling.since, now) if settling else None,
                 location=DEFAULT_LOCATION,
                 caregiver_id=chosen.caregiver_id if chosen else None,
                 caregiver_label=chosen.label if chosen else None,
@@ -211,7 +303,10 @@ class ChildManager:
         result = await self._async_change(change)
         if started:
             # Runs in the background. Problems with the player end there.
-            self.sound.async_start_automatically()
+            self.sound.async_fell_asleep(
+                was_settling=settling is not None,
+                is_night=result.sleep_type is SleepType.NIGHT,
+            )
         return result
 
     async def async_end_sleep(self, user_id: str | None) -> SleepPhase:
@@ -287,8 +382,17 @@ class ChildManager:
     async def async_create_phase(
         self, user_id: str | None, **values: Unpack[PhaseChanges]
     ) -> SleepPhase:
-        """Add a sleep phase afterwards. The start is required."""
+        """Add a sleep phase afterwards. The start is required.
+
+        If it is still running, it is the result of putting the child to bed.
+        """
         start = values["start"]
+        if (
+            (settling := self.settling) is not None
+            and settling.since <= start
+            and values.get("end") is None
+        ):
+            values.setdefault("laid_down", settling.since)
 
         def change(sleeps: list[SleepPhase]) -> SleepPhase:
             phase = SleepPhase(
@@ -411,7 +515,13 @@ class ChildManager:
             changes["interruptions"] = tuple(
                 sorted(changes["interruptions"], key=lambda item: item.at)
             )
-        return replace(phase, **changes)
+        changed = replace(phase, **changes)
+        # A form without seconds puts the start up to a minute too early
+        if changed.laid_down is not None and timedelta(
+            0
+        ) < changed.laid_down - changed.start < timedelta(minutes=1):
+            changed = replace(changed, laid_down=changed.start)
+        return changed
 
     @staticmethod
     def _put(sleeps: list[SleepPhase], phase: SleepPhase) -> None:
@@ -577,12 +687,46 @@ class ChildManager:
         caregiver = self._async_caregiver_of_user(user_id)
         return caregiver.caregiver_id if caregiver else None
 
+    def _caregiver_of(self, settling: Settling) -> Caregiver | None:
+        """Return who puts the child to bed, unless the settings forgot it."""
+        return next(
+            (
+                item
+                for item in self.settings.caregivers
+                if item.caregiver_id == settling.caregiver_id
+            ),
+            None,
+        )
+
+    # --- Putting to bed ---------------------------------------------------------
+
+    @callback
+    def _async_set_settling(self, settling: Settling | None) -> None:
+        """Replace the note, also for the time after a restart."""
+        self.settling = settling
+        if self._runtime is not None:
+            self._runtime.async_set(
+                self.child_id, SETTLING_KEY, settling.as_dict() if settling else None
+            )
+
+    @callback
+    def _async_check_settling(self) -> None:
+        """End it as soon as the child sleeps, however that was recorded."""
+        if self.settling is not None and (
+            _running(self.records.sleeps) is not None
+            or self.settling.since + SETTLING_LIMIT <= dt_util.utcnow()
+        ):
+            self._async_set_settling(None)
+
     # --- Results --------------------------------------------------------------
 
     @callback
     def _async_refresh(self, _now: datetime | None = None) -> None:
         """Calculate the results again and tell everybody who listens."""
+        self._async_check_settling()
         self.overview = self._create_overview()
+        if self.overview.current is None:
+            self.sound.async_woke_up()
         self._notify()
 
     @callback
@@ -605,6 +749,15 @@ class ChildManager:
         return Overview(
             current=current,
             since=current.start if current else sleeps[-1].end if sleeps else None,
+            settling=self.settling,
+            last_settling=next(
+                (
+                    phase.start - phase.laid_down
+                    for phase in reversed(sleeps)
+                    if phase.laid_down is not None
+                ),
+                None,
+            ),
             today=self.async_summarize(today, today)[0],
             last_night=last_completed_night(sleeps, self.settings, tz, now),
             last_caregiver=next(

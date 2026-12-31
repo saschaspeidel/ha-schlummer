@@ -582,3 +582,154 @@ async def test_diagnostics_are_anonymous(
         assert secret not in text
     assert result["children"][0]["recent_phases"][0]["has_note"] is True
     assert result["children"][0]["age_in_months"] == 9
+
+
+async def test_from_laying_down_to_sleep(
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    devices: dict[str, str],
+    manager: ChildManager,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """It works without a player. The child is awake until it sleeps."""
+    await act(
+        hass,
+        "create_sleep",
+        devices["child-a"],
+        start="2026-12-02T06:00:00+01:00",
+        end="2026-12-02T07:00:00+01:00",
+    )
+    assert state(hass, "settling").state == "off"
+    assert state(hass, "last_settling").state == "unknown"
+    await press(hass, "lay_down")
+    assert state(hass, "settling").state == "on"
+    since = state(hass, "settling").attributes["since"]
+    assert since.isoformat() == "2026-12-02T09:00:00+00:00"
+    assert state(hass, "state").state == "awake"
+    assert state(hass, "asleep").state == "off"
+
+    # A second tap does not start again, and neither does a restart
+    freezer.tick(timedelta(minutes=5))
+    await press(hass, "lay_down")
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert state(hass, "settling").attributes["since"] == since
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    assert diagnostics["children"][0]["settling"] is True
+
+    freezer.tick(timedelta(minutes=7))
+    await press(hass, "fell_asleep")
+    assert state(hass, "settling").state == "off"
+    assert state(hass, "state").state == "nap"
+    assert state(hass, "last_settling").state == "12"
+    diagnostics = await async_get_config_entry_diagnostics(hass, entry)
+    phase = diagnostics["children"][0]["recent_phases"][-1]
+    assert phase["settling_minutes"] == 12
+
+    with pytest.raises(ServiceValidationError) as error:
+        await press(hass, "lay_down")
+    assert error.value.translation_key == "already_asleep"
+
+
+async def test_cancel(
+    hass: HomeAssistant, manager: ChildManager, freezer: FrozenDateTimeFactory
+) -> None:
+    """Nothing is recorded, and the next sleep knows nothing about it."""
+    await press(hass, "lay_down")
+    freezer.tick(timedelta(minutes=30))
+    await press(hass, "cancel_settling")
+    await press(hass, "cancel_settling")
+    assert state(hass, "settling").state == "off"
+    assert manager.records.is_empty
+    await press(hass, "fell_asleep")
+    assert manager.records.sleeps[0].laid_down is None
+
+
+async def test_forgotten(
+    hass: HomeAssistant, manager: ChildManager, freezer: FrozenDateTimeFactory
+) -> None:
+    """After three hours, nobody is putting the child to bed anymore."""
+
+    async def wait(seconds: int) -> None:
+        freezer.tick(seconds)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    await press(hass, "lay_down")
+    await wait(3 * 3600 - 60)
+    assert state(hass, "settling").state == "on"
+    await wait(60)
+    assert state(hass, "settling").state == "off"
+
+
+async def test_sleep_recorded_afterwards(
+    hass: HomeAssistant,
+    devices: dict[str, str],
+    manager: ChildManager,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A running sleep that is added by hand belongs to it as well."""
+    child = devices["child-a"]
+    await press(hass, "lay_down")
+    freezer.tick(timedelta(minutes=30))
+    # A nap of the morning that somebody adds has nothing to do with it
+    earlier = await act(
+        hass,
+        "create_sleep",
+        child,
+        start="2026-12-02T08:00:00+01:00",
+        end="2026-12-02T08:30:00+01:00",
+    )
+    assert earlier["laid_down"] is None
+    assert state(hass, "settling").state == "on"
+    phase = await act(hass, "create_sleep", child, start="2026-12-02T10:20:00+01:00")
+    assert phase["laid_down"] == "2026-12-02T09:00:00+00:00"
+    assert state(hass, "settling").state == "off"
+
+    async def update(**data: Any) -> dict[str, Any]:
+        return await act(hass, "update_sleep", child, sleep_id=phase["id"], **data)
+
+    # A form without seconds is a little too early
+    changed = await update(laid_down="2026-12-02T10:20:40+01:00")
+    assert changed["laid_down"] == changed["start"]
+    for wrong in ("2026-12-02T10:22:00+01:00", "2026-12-01T10:20:00+01:00"):
+        with pytest.raises(ServiceValidationError) as error:
+            await update(laid_down=wrong)
+        assert error.value.translation_key == "laid_down_implausible"
+    assert (await update(laid_down=""))["laid_down"] is None
+
+
+async def test_caregiver(
+    hass: HomeAssistant,
+    devices: dict[str, str],
+    manager: ChildManager,
+    hass_admin_user: MockUser,
+    hass_ws_client: WebSocketGenerator,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Who put the child to bed counts, not who taps when it sleeps."""
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id(
+        {"type": "schlummer/subscribe", "device_id": devices["child-a"]}
+    )
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"]["settling"] is None
+
+    await press(hass, "lay_down")
+    view = (await client.receive_json())["event"]
+    assert view["settling"] == {
+        "since": "2026-12-02T09:00:00+00:00",
+        "caregiver_id": None,
+        "is_decided": False,
+    }
+    await manager.async_lay_down("user-1", "Oma")
+    view = (await client.receive_json())["event"]
+    assert (view["settling"]["caregiver_id"], view["sleeps"]) == ("c2", [])
+    assert (await manager.async_start_sleep("user-1")).caregiver_label == "Oma"
+
+    # Nobody is a choice as well
+    freezer.tick(timedelta(minutes=30))
+    await manager.async_end_sleep(None)
+    await manager.async_lay_down("user-1", None)
+    freezer.tick(timedelta(minutes=1))
+    assert (await manager.async_start_sleep("user-1")).caregiver_id is None

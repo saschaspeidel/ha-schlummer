@@ -150,6 +150,7 @@ def parse(text: str, manager: ChildManager, user_id: str | None) -> ParsedFile:
             ),
             start=start,
             end=_time(row["end"]),
+            laid_down=_time(row["laid_down"]) if row["laid_down"] else None,
             interruptions=tuple(
                 sorted(
                     map(
@@ -216,6 +217,7 @@ _COLUMNS: Final = (
     "note",
     "weight_kg",
     "height_cm",
+    "laid_down",
 )
 
 

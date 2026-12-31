@@ -23,7 +23,7 @@ from .const import DOMAIN, LOGGER
 
 # Raise it with every change of the card, together with frontend/package.json.
 # The card compares it with its own version to notice an outdated copy.
-CARD_VERSION: Final = "1.7.0"
+CARD_VERSION: Final = "1.8.0"
 
 # The first part of the address must not be the one of the page, which would hide it
 FILES_PATH: Final = Path(__file__).parent / "www"

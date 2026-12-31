@@ -138,6 +138,26 @@ async def test_one_message_that_disappears(
     assert len(mail) == 1
 
 
+async def test_no_message_while_putting_to_bed(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    phone: list[ServiceCall],
+) -> None:
+    """Whoever lays the child down needs no reminder, not even an old one."""
+    manager = entry.runtime_data.children["child-a"]
+    await go_to(hass, freezer, "10:10")
+    await manager.async_lay_down(None)
+    await go_to(hass, freezer, "10:16")
+    assert not phone
+    await manager.async_cancel_settling()
+    await go_to(hass, freezer, "10:17")
+    assert len(phone) == 1
+    await manager.async_lay_down(None)
+    await hass.async_block_till_done()
+    assert phone[1].data["message"] == "clear_notification"
+
+
 async def test_button_starts_the_sleep_once(
     hass: HomeAssistant,
     freezer: FrozenDateTimeFactory,

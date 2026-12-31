@@ -17,7 +17,7 @@ from .models import ChildRecords
 
 # Raise the version for every change of the stored format and add the step that
 # converts the previous version to MIGRATIONS. Never change an existing step.
-STORAGE_VERSION: Final = 2
+STORAGE_VERSION: Final = 3
 
 type MigrationStep = Callable[[dict[str, Any]], dict[str, Any]]
 
@@ -27,8 +27,19 @@ def _add_measurements(data: dict[str, Any]) -> dict[str, Any]:
     return {**data, "measurements": []}
 
 
+def _add_laid_down(data: dict[str, Any]) -> dict[str, Any]:
+    """Version 3 knows when a child was put to bed."""
+    return {
+        **data,
+        "sleeps": [{**phase, "laid_down": None} for phase in data["sleeps"]],
+    }
+
+
 # Old version -> function that converts its data to the next version
-MIGRATIONS: Final[dict[int, MigrationStep]] = {1: _add_measurements}
+MIGRATIONS: Final[dict[int, MigrationStep]] = {
+    1: _add_measurements,
+    2: _add_laid_down,
+}
 
 INDEX_VERSION: Final = 1
 INDEX_KEY: Final = f"{DOMAIN}.children"

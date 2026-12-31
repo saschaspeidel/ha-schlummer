@@ -1,5 +1,5 @@
 /*! Schlummer. Author: Sascha Speidel. License: GPL-3.0-only. Source: frontend/src */
-import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";import{a as C}from"./chunk-5C3XTRRX.js";import{a as n,b as k,c as i,e as s,g as v,h,m as g,n as T}from"./chunk-24QUDMCO.js";var x={today:"pageToday",history:"pageHistory",growth:"pageGrowth"},y=7,E=`/config/integrations/integration/${f}`,O=p=>p!==void 0&&p in x,o=class extends b{constructor(){super(...arguments);this.narrow=!1;this.family=[];this.weeksBack=0;this.earlier=null;this.hasFailed=!1;this.request=0;this.follow=e=>{_(e,!0)}}get childDevice(){return this.device}get showsGrowth(){return!0}get needsDetails(){return!0}get showsDayAside(){return!this.narrow}get tab(){let e=this.route?.path.split("/")[2];return O(e)?e:"today"}hassChanged(e){let t=D(e).map(r=>{let a=e.devices[r];return{device:r,name:a?.name_by_user||a?.name||""}}).sort((r,a)=>r.name.localeCompare(a.name));JSON.stringify(t)!==JSON.stringify(this.family)&&(this.family=t,this.chooseChild())}willUpdate(e){e.has("route")&&this.chooseChild()}chooseChild(){let e=this.route?.path.split("/")[1],t=this.family.find(({device:r})=>r===e)??this.family[0];t?.device!==this.device&&(this.device=t?.device,this.showWeek(0),this.changeChild())}pathTo(e,t){return`/${f}/${e??""}/${t}`}week(e){let t=g(e,-y*this.weeksBack);return[g(t,1-y),t]}showWeek(e){this.weeksBack=e,this.earlier=null,this.openDay=null,this.loadWeek()}showDay(e,t){let r=l(e);!t||t>r||t<e.birth_date||(this.showWeek(Math.floor(T(t,r)/y)),this.openDay=t)}async loadWeek(){if(this.request+=1,this.hasFailed=!1,this.weeksBack===0||!this.view?.available)return;let{request:e}=this,[t,r]=this.week(l(this.view));try{let a=await this.hassObject?.connection.sendMessagePromise({type:"schlummer/history",device_id:this.device,first:t,last:r});e===this.request&&(this.earlier=a??null)}catch{e===this.request&&(this.hasFailed=!0)}}receive(e){super.receive(e),this.loadWeek()}render(){let{t:e,view:t,clock:r,tab:a}=this;return i`
+import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-LQBVQYFY.js";import{a as C}from"./chunk-4OULIQVF.js";import{a as n,b as w,c as i,e as s,g as v,h,m as g,n as T}from"./chunk-CLL5QQ3D.js";var x={today:"pageToday",history:"pageHistory",growth:"pageGrowth"},y=7,E=`/config/integrations/integration/${f}`,O=p=>p!==void 0&&p in x,o=class extends b{constructor(){super(...arguments);this.narrow=!1;this.family=[];this.weeksBack=0;this.earlier=null;this.hasFailed=!1;this.request=0;this.follow=e=>{_(e,!0)}}get childDevice(){return this.device}get showsGrowth(){return!0}get needsDetails(){return!0}get showsDayAside(){return!this.narrow}get tab(){let e=this.route?.path.split("/")[2];return O(e)?e:"today"}hassChanged(e){let t=D(e).map(r=>{let a=e.devices[r];return{device:r,name:a?.name_by_user||a?.name||""}}).sort((r,a)=>r.name.localeCompare(a.name));JSON.stringify(t)!==JSON.stringify(this.family)&&(this.family=t,this.chooseChild())}willUpdate(e){e.has("route")&&this.chooseChild()}chooseChild(){let e=this.route?.path.split("/")[1],t=this.family.find(({device:r})=>r===e)??this.family[0];t?.device!==this.device&&(this.device=t?.device,this.showWeek(0),this.changeChild())}pathTo(e,t){return`/${f}/${e??""}/${t}`}week(e){let t=g(e,-y*this.weeksBack);return[g(t,1-y),t]}showWeek(e){this.weeksBack=e,this.earlier=null,this.openDay=null,this.loadWeek()}showDay(e,t){let r=l(e);!t||t>r||t<e.birth_date||(this.showWeek(Math.floor(T(t,r)/y)),this.openDay=t)}async loadWeek(){if(this.request+=1,this.hasFailed=!1,this.weeksBack===0||!this.view?.available)return;let{request:e}=this,[t,r]=this.week(l(this.view));try{let a=await this.hassObject?.connection.sendMessagePromise({type:"schlummer/history",device_id:this.device,first:t,last:r});e===this.request&&(this.earlier=a??null)}catch{e===this.request&&(this.hasFailed=!0)}}receive(e){super.receive(e),this.loadWeek()}render(){let{t:e,view:t,clock:r,tab:a}=this;return i`
       <header class="top">
         <div class="bar">
           <ha-menu-button .hass=${this.hassObject} .narrow=${this.narrow}></ha-menu-button>
@@ -48,7 +48,7 @@ import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";impor
         ${this.hassObject?.user?.is_admin?r("mdi:cog","settings",()=>{A(E,!1)}):s}
       </div>
     `}renderChild(e,t,r){let a=r==="history"&&this.weeksBack>0?this.earlier:e;return i`
-      ${e.version==="1.7.0"?s:this.renderOutdated()} ${this.renderError()}
+      ${e.version==="1.8.0"?s:this.renderOutdated()} ${this.renderError()}
       ${r==="today"?this.renderTodayTab(e,t):r==="history"?this.renderHistoryTab(e,a,t):i`<ha-card>${this.renderGrowth(e,t)}</ha-card>`}
       ${this.renderDialogs(e,a??e,t,e.name)}
     `}renderTodayTab(e,t){let{suggestion:r,wake_up:a}=e;return i`
@@ -58,13 +58,13 @@ import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";impor
           ${this.renderCaregivers(e)} ${e.sound?this.renderSound(e.sound):s}
         </ha-card>
         <ha-card>
-          ${r?this.renderSuggestion(r,t):s}
+          ${r&&!e.settling?this.renderSuggestion(r,t):s}
           ${a?this.renderWakeUp(a,t):s} ${this.renderToday(e)}
           ${this.renderPhases(e,l(e),t)}
           <div class="center">${this.renderAdd()}</div>
         </ha-card>
       </div>
-    `}renderHistoryTab(e,t,r){let{t:a,weeksBack:d}=this,c=l(e),[$,w]=this.week(c),u=t?.days.find(({day:m})=>m===this.openDay)??(this.showsDayAside?t?.days.at(-1):void 0);return i`
+    `}renderHistoryTab(e,t,r){let{t:a,weeksBack:d}=this,c=l(e),[$,k]=this.week(c),u=t?.days.find(({day:m})=>m===this.openDay)??(this.showsDayAside?t?.days.at(-1):void 0);return i`
       <div class="columns">
         <ha-card>
           <section aria-labelledby="week">
@@ -77,7 +77,7 @@ import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";impor
               >
                 <ha-icon icon="mdi:chevron-left" aria-hidden="true"></ha-icon>
               </button>
-              <h2 id="week" aria-live="polite">${r.period($,w)}</h2>
+              <h2 id="week" aria-live="polite">${r.period($,k)}</h2>
               <button
                 class="quiet"
                 aria-label=${a("later")}
@@ -98,7 +98,7 @@ import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";impor
                 type="date"
                 min=${e.birth_date}
                 max=${c}
-                .value=${this.openDay??w}
+                .value=${this.openDay??k}
                 @change=${m=>{this.showDay(e,C(m))}}
               />
             </label>
@@ -112,7 +112,7 @@ import{b as f,c as D,d as l,e as b,f as A,g as _}from"./chunk-IZKYTINN.js";impor
                 </ha-card>
               `:s}
       </div>
-    `}static{this.styles=[...b.styles,k`
+    `}static{this.styles=[...b.styles,w`
       :host {
         /* The page keeps clear of the notch and the status bar itself (handle_safe_area) */
         --schlummer-top: var(--safe-area-inset-top, 0px);

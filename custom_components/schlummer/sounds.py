@@ -8,7 +8,7 @@ import asyncio
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Any, Final, Self
+from typing import Any, Final, Self, TypedDict
 
 from homeassistant.components.light import (
     DOMAIN as LIGHT_DOMAIN,
@@ -69,6 +69,8 @@ STOP_ATTEMPTS: Final = 5
 STOP_PAUSE: Final = timedelta(minutes=1)
 # A player that repeats a file may be idle for a moment in between
 REPEAT_GAP: Final = timedelta(seconds=15)
+# Sound that plays until the child gets up ends anyway, if nobody records that
+WAKE_LIMIT: Final = timedelta(hours=16)
 FADE_STEP: Final = timedelta(seconds=5)
 # Players round the volume to steps of their own
 VOLUME_TOLERANCE: Final = 0.011
@@ -94,6 +96,10 @@ class SoundSession:
     volume_max: float
     previous_volume: float | None
     previous_repeat: str | None
+    # Somebody chose this timer, so falling asleep does not change it
+    is_chosen: bool = False
+    # Ends when the child gets up
+    until_wake: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Return the session for the storage."""
@@ -105,6 +111,8 @@ class SoundSession:
             "volume_max": self.volume_max,
             "previous_volume": self.previous_volume,
             "previous_repeat": self.previous_repeat,
+            "is_chosen": self.is_chosen,
+            "until_wake": self.until_wake,
         }
 
     @classmethod
@@ -117,6 +125,15 @@ class SoundSession:
                 "fade": timedelta(seconds=data["fade"]),
             }
         )
+
+
+class _Timer(TypedDict):
+    """The values of a session that a new timer replaces."""
+
+    ends_at: datetime
+    fade: timedelta
+    is_chosen: bool
+    until_wake: bool
 
 
 class SoundPlayer:
@@ -178,27 +195,89 @@ class SoundPlayer:
     @callback
     def async_start_automatically(self) -> None:
         """Start the sound in the background, if that is wanted."""
-        if self.settings and self.settings.automatic and self.session is None:
-            self.hass.async_create_task(self._async_try_to_start())
+        settings = self.settings
+        if settings and settings.automatic and self.session is None:
+            self.hass.async_create_task(self._async_try_to_start(settings.duration))
 
-    async def _async_try_to_start(self) -> None:
-        """Start the sound and only log an error."""
+    @callback
+    def async_fell_asleep(self, *, was_settling: bool, is_night: bool) -> None:
+        """Let the sound go on for as long as the settings say."""
+        if self.settings is not None:
+            self.hass.async_create_task(
+                self._async_follow_sleep(self.settings, was_settling, is_night)
+            )
+
+    async def _async_follow_sleep(
+        self, settings: SoundSettings, was_settling: bool, is_night: bool
+    ) -> None:
+        """Replace the timer, or start the sound if that was not done before."""
+        async with self._lock:
+            # A start that is still under way is finished now
+            session = self.session
+        until_wake = settings.lasts_until_wake(is_night)
+        if session is None:
+            # If the sound has ended while the child was put to bed, it stays silent
+            if was_settling or not settings.automatic:
+                return
+        elif session.is_chosen or (settings.after is None and not until_wake):
+            return
+        duration = settings.duration if settings.after is None else settings.after
+        if until_wake:
+            duration = WAKE_LIMIT
+        if duration:
+            await self._async_try_to_start(duration, until_wake=until_wake)
+        else:
+            await self._async_finish()
+
+    @callback
+    def async_woke_up(self) -> None:
+        """Stop a sound that lasts until the child gets up."""
+        if self.session is not None and self.session.until_wake:
+            self._async_set_session(replace(self.session, until_wake=False))
+            self.async_stop_in_background()
+
+    @callback
+    def async_stop_in_background(self) -> None:
+        """Stop the sound. The view tells if the player does not react."""
+        self.hass.async_create_task(self._async_finish())
+
+    async def _async_try_to_start(
+        self, duration: timedelta, *, until_wake: bool = False
+    ) -> None:
+        """Start the sound or its timer, and only log an error."""
         try:
-            await self.async_start()
+            await self._async_start(duration, until_wake=until_wake)
         except HomeAssistantError as err:
             LOGGER.warning("The sound could not be started: %s", err)
 
     async def async_start(self, duration: timedelta | None = None) -> None:
         """Play the sound. If it is playing already, only the timer starts again."""
+        await self._async_start(duration, is_chosen=duration is not None)
+
+    async def _async_start(
+        self,
+        duration: timedelta | None,
+        *,
+        is_chosen: bool = False,
+        until_wake: bool = False,
+    ) -> None:
+        """Play the sound, or change the timer of the one that is playing."""
         if (settings := self.settings) is None:
             raise SoundError("sound_not_set_up")
         async with self._lock:
-            ends_at = dt_util.utcnow() + (duration or settings.duration)
+            duration = duration or settings.duration
+            timer = _Timer(
+                ends_at=dt_util.utcnow() + duration,
+                # The fading never starts in the middle, that would be a sudden drop
+                fade=min(settings.fade, duration),
+                is_chosen=is_chosen,
+                until_wake=until_wake,
+            )
             try:
                 if self.session is not None:
-                    await self._async_extend(self.session, ends_at)
+                    await self._async_extend(self.session, timer)
                 else:
-                    await self._async_play(settings, ends_at)
+                    await self._async_play(settings, timer)
             except SoundError as err:
                 self.error = err.key
                 raise
@@ -217,7 +296,7 @@ class SoundPlayer:
 
     # --- Playing ------------------------------------------------------------------
 
-    async def _async_play(self, settings: SoundSettings, ends_at: datetime) -> None:
+    async def _async_play(self, settings: SoundSettings, timer: _Timer) -> None:
         """Prepare the player and start the sound. Never louder than allowed."""
         entity_id = self._entity_id(settings.player)
         state = self.hass.states.get(entity_id) if entity_id else None
@@ -245,8 +324,7 @@ class SoundPlayer:
         self._async_set_session(
             SoundSession(
                 player=settings.player,
-                ends_at=ends_at,
-                fade=settings.fade,
+                **timer,
                 volume=volume,
                 volume_max=settings.volume_max,
                 previous_volume=state.attributes.get(
@@ -282,11 +360,11 @@ class SoundPlayer:
         if is_night:
             await self._async_dim_light(settings)
 
-    async def _async_extend(self, session: SoundSession, ends_at: datetime) -> None:
+    async def _async_extend(self, session: SoundSession, timer: _Timer) -> None:
         """Start the timer again and undo a fading that has begun."""
         fading_from = self._fading_from
         self._failed_stops = 0
-        self._async_set_session(replace(session, ends_at=ends_at))
+        self._async_set_session(replace(session, **timer))
         if fading_from is not None and (entity_id := self._entity_id(session.player)):
             await self._async_set_volume(entity_id, fading_from)
 

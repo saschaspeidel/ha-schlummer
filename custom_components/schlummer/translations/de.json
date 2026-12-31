@@ -110,8 +110,10 @@
           "data": {
             "sound_player": "Media Player",
             "sound_media": "Geräusch",
-            "sound_automatic": "Bei „Eingeschlafen“ automatisch starten",
-            "sound_minutes": "Timer",
+            "sound_automatic": "Automatisch starten",
+            "sound_minutes": "Höchstdauer",
+            "sound_after_minutes": "Nach dem Einschlafen weiterspielen",
+            "sound_until_wake": "Bis zum Aufstehen weiterspielen",
             "sound_fade_minutes": "Ausblenden",
             "sound_volume": "Lautstärke am Tag",
             "sound_volume_night": "Lautstärke in der Nacht",
@@ -121,9 +123,11 @@
           },
           "data_description": {
             "sound_player": "Der Player muss seine Lautstärke von Home Assistant einstellen lassen.",
-            "sound_media": "Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, sollte sie so lang sein wie der Timer.",
-            "sound_automatic": "Sonst startest du das Geräusch in der Karte oder mit der Aktion „start_sound“.",
-            "sound_minutes": "Danach stoppt das Geräusch, und die vorherige Lautstärke kehrt zurück.",
+            "sound_media": "Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, endet das Geräusch mit der Datei.",
+            "sound_automatic": "Startet das Geräusch mit „Hinlegen“, oder mit „Eingeschlafen“, wenn du „Hinlegen“ überspringst. Sonst startest du es in der Karte oder mit der Aktion „start_sound“.",
+            "sound_minutes": "So lange spielt das Geräusch höchstens, wenn niemand „Eingeschlafen“ oder „Klappt nicht“ tippt. Danach kehrt die vorherige Lautstärke zurück.",
+            "sound_after_minutes": "Ab „Eingeschlafen“. 0 stoppt das Geräusch sofort. Ein Timer, den du selbst in der Karte wählst, hat Vorrang.",
+            "sound_until_wake": "Statt der Zeit nach dem Einschlafen. Das Geräusch endet mit „Aufgestanden“, spätestens nach 16 Stunden.",
             "sound_fade_minutes": "So lange vor dem Ende wird das Geräusch leiser. 0 schaltet das Ausblenden aus.",
             "sound_volume": "Gilt, wenn das Geräusch außerhalb der Nacht startet.",
             "sound_volume_night": "Gilt, wenn das Geräusch in der Nacht des Kindes startet.",
@@ -191,6 +195,13 @@
         "car": "Auto",
         "carrier": "Trage",
         "other": "Sonstiges"
+      }
+    },
+    "sound_until_wake": {
+      "options": {
+        "never": "Nie",
+        "night": "Nur beim Nachtschlaf",
+        "always": "Bei jedem Schlaf"
       }
     }
   },
@@ -281,6 +292,12 @@
     },
     "import_note_too_long": {
       "message": "Die Notiz ist länger als 1000 Zeichen."
+    },
+    "already_asleep": {
+      "message": "Das Kind schläft schon."
+    },
+    "laid_down_implausible": {
+      "message": "Das Hinlegen muss vor dem Beginn des Schlafs liegen, höchstens 12 Stunden."
     }
   },
   "entity": {
@@ -291,9 +308,27 @@
           "off": "Nein",
           "on": "Ja"
         }
+      },
+      "settling": {
+        "name": "Einschlafbegleitung",
+        "state": {
+          "off": "Nein",
+          "on": "Ja"
+        },
+        "state_attributes": {
+          "since": {
+            "name": "Seit"
+          }
+        }
       }
     },
     "button": {
+      "lay_down": {
+        "name": "Hinlegen"
+      },
+      "cancel_settling": {
+        "name": "Klappt nicht"
+      },
       "fell_asleep": {
         "name": "Eingeschlafen"
       },
@@ -377,6 +412,9 @@
       "last_night_interruptions": {
         "name": "Unterbrechungen letzte Nacht"
       },
+      "last_settling": {
+        "name": "Letzte Einschlafdauer"
+      },
       "last_caregiver": {
         "name": "Zuletzt ins Bett gebracht von"
       },
@@ -415,6 +453,30 @@
     }
   },
   "services": {
+    "lay_down": {
+      "name": "Hinlegen",
+      "description": "Beginnt die Einschlafbegleitung und, wenn eingestellt, das Einschlafgeräusch. Das Kind gilt weiter als wach.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        },
+        "caregiver": {
+          "name": "Bezugsperson",
+          "description": "Name der Person, die das Kind ins Bett bringt. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt."
+        }
+      }
+    },
+    "cancel_settling": {
+      "name": "Klappt nicht",
+      "description": "Beendet die Einschlafbegleitung und das Einschlafgeräusch. Es wird kein Schlaf eingetragen. Läuft keine Begleitung, passiert nichts.",
+      "fields": {
+        "device_id": {
+          "name": "Kind",
+          "description": "Das Kind als Gerät."
+        }
+      }
+    },
     "start_sleep": {
       "name": "Schlaf starten",
       "description": "Erfasst, dass das Kind jetzt eingeschlafen ist. Schläft es schon, passiert nichts.",
@@ -425,7 +487,7 @@
         },
         "caregiver": {
           "name": "Bezugsperson",
-          "description": "Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt."
+          "description": "Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe gilt die Person vom Hinlegen, sonst die mit dem Benutzer verknüpfte."
         }
       }
     },
@@ -487,6 +549,10 @@
           "name": "Ende",
           "description": "Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch."
         },
+        "laid_down": {
+          "name": "Hingelegt",
+          "description": "Wann die Einschlafbegleitung begonnen hat. Daraus ergibt sich die Einschlafdauer. Ein leerer Text leert das Feld."
+        },
         "interruptions": {
           "name": "Unterbrechungen",
           "description": "Liste der Unterbrechungen, jeweils mit Zeitpunkt und Dauer in Minuten. Sie ersetzt die vorhandene Liste."
@@ -532,6 +598,10 @@
         "end": {
           "name": "Ende",
           "description": "Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch."
+        },
+        "laid_down": {
+          "name": "Hingelegt",
+          "description": "Wann die Einschlafbegleitung begonnen hat. Daraus ergibt sich die Einschlafdauer. Ein leerer Text leert das Feld."
         },
         "interruptions": {
           "name": "Unterbrechungen",

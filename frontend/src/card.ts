@@ -172,7 +172,7 @@ export class SchlummerCard extends ChildSections {
         ${this.renderError()}
         ${this.shows("show_caregiver") ? this.renderCaregivers(view) : nothing}
         ${this.shows("show_sound") && view.sound ? this.renderSound(view.sound) : nothing}
-        ${showsNext && suggestion ? this.renderSuggestion(suggestion, clock) : nothing}
+        ${showsNext && suggestion && !view.settling ? this.renderSuggestion(suggestion, clock) : nothing}
         ${showsNext && wakeUp ? this.renderWakeUp(wakeUp, clock) : nothing}
         ${this.shows("show_today") ? this.renderToday(view) : nothing}
         ${this.shows("show_history") ? this.renderHistory(view, clock) : nothing}

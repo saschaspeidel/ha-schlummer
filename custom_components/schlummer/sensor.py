@@ -170,6 +170,11 @@ SENSORS: Final = (
             overview.last_night.interruptions if overview.last_night else None
         ),
     ),
+    _duration_sensor(
+        "last_settling",
+        lambda overview: _minutes(overview.last_settling),
+        SensorStateClass.MEASUREMENT,
+    ),
     SchlummerSensorDescription(
         key="last_caregiver",
         translation_key="last_caregiver",

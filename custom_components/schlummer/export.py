@@ -50,6 +50,8 @@ COLUMNS: Final = (
     "weight_percentile",
     "height_cm",
     "height_percentile",
+    # When the child was put to bed, if somebody recorded it
+    "laid_down",
 )
 
 # A spreadsheet would run a text that starts like this as a formula
@@ -101,6 +103,8 @@ def _sleep_row(phase: SleepPhase) -> dict[str, Any]:
         "caregiver": _text(phase.caregiver_label),
         "note": _text(phase.note),
     }
+    if phase.laid_down is not None:
+        row["laid_down"] = _time(phase.laid_down)
     if phase.end is not None:
         row |= {
             "end": _time(phase.end),

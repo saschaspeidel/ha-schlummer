@@ -364,6 +364,7 @@ async def test_export_action(hass: HomeAssistant, device_id: str) -> None:
         "weight_percentile": "",
         "height_cm": "",
         "height_percentile": "",
+        "laid_down": "",
     }
     assert running["type"] == "nap"
     assert running["end"] == running["net_minutes"] == ""

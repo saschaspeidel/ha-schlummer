@@ -23,6 +23,8 @@ export interface SleepPhase {
   type: SleepType;
   start: string;
   end: string | null;
+  /** When somebody began to put the child to bed, if that was recorded. */
+  laid_down: string | null;
   interruptions: Interruption[];
   note: string | null;
   location: SleepLocation | null;
@@ -69,9 +71,19 @@ export interface WakeForecast {
   original: string;
 }
 
+/** Somebody is putting the child to bed. It still counts as awake. */
+export interface Settling {
+  since: string;
+  caregiver_id: string | null;
+  /** False if nobody has said who it is. */
+  is_decided: boolean;
+}
+
 /** The sound to fall asleep to. It is playing if there is an end. */
 export interface Sound {
   ends_at: string | null;
+  /** True if it lasts until the child gets up. The end is only a safeguard then. */
+  until_wake: boolean;
   minutes: number;
   /** Why it did not start, as a translation key of the integration. */
   error: string | null;
@@ -127,6 +139,7 @@ export interface LiveView extends Period {
   now: string;
   current: SleepPhase | null;
   since: string | null;
+  settling: Settling | null;
   suggestion: Suggestion | null;
   /** Only while the child is asleep and enough sleep is recorded. */
   wake_up: WakeForecast | null;

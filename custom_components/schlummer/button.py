@@ -25,10 +25,20 @@ class SchlummerButtonDescription(ButtonEntityDescription):
     """Describes a button."""
 
     # Gets the ID of the user who pressed the button
-    press: Callable[[ChildManager, str | None], Awaitable[SleepPhase]]
+    press: Callable[[ChildManager, str | None], Awaitable[SleepPhase | None]]
 
 
 BUTTONS: Final = (
+    SchlummerButtonDescription(
+        key="lay_down",
+        translation_key="lay_down",
+        press=lambda manager, user_id: manager.async_lay_down(user_id),
+    ),
+    SchlummerButtonDescription(
+        key="cancel_settling",
+        translation_key="cancel_settling",
+        press=lambda manager, _user_id: manager.async_cancel_settling(),
+    ),
     SchlummerButtonDescription(
         key="fell_asleep",
         translation_key="fell_asleep",

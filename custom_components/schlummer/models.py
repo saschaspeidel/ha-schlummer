@@ -80,6 +80,9 @@ class SleepPhase:
     sleep_type: SleepType
     start: datetime
     end: datetime | None = None
+    # When somebody began to put the child to bed. The time until the start is how
+    # long it took to fall asleep. None if nobody recorded it.
+    laid_down: datetime | None = None
     interruptions: tuple[Interruption, ...] = ()
     note: str | None = None
     location: SleepLocation | None = None
@@ -105,6 +108,9 @@ class SleepPhase:
             "type": self.sleep_type.value,
             "start": _to_utc_iso(self.start),
             "end": _to_utc_iso(self.end) if self.end is not None else None,
+            "laid_down": (
+                _to_utc_iso(self.laid_down) if self.laid_down is not None else None
+            ),
             "interruptions": [item.as_dict() for item in self.interruptions],
             "note": self.note,
             "location": self.location.value if self.location is not None else None,
@@ -126,6 +132,9 @@ class SleepPhase:
             sleep_type=SleepType(data["type"]),
             start=_from_iso(data["start"]),
             end=_from_iso(end) if end is not None else None,
+            laid_down=(
+                _from_iso(data["laid_down"]) if data["laid_down"] is not None else None
+            ),
             interruptions=tuple(
                 Interruption.from_dict(item) for item in data["interruptions"]
             ),

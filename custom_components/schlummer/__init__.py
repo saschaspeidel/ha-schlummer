@@ -99,7 +99,7 @@ async def _async_setup_children(
             ChildSettings.from_config(subentry.data),
             growth_reference,
         )
-        entry.async_on_unload(await manager.async_start())
+        entry.async_on_unload(await manager.async_start(runtime))
         entry.async_on_unload(manager.sound.async_restore(runtime))
         current[child_id] = KnownChild(name=subentry.title, config=dict(subentry.data))
         device = device_registry.async_get_or_create(
