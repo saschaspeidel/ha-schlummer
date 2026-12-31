@@ -23,7 +23,7 @@ from .const import DOMAIN, LOGGER
 
 # Raise it with every change of the card, together with frontend/package.json.
 # The card compares it with its own version to notice an outdated copy.
-CARD_VERSION: Final = "1.6.0"
+CARD_VERSION: Final = "1.6.1"
 
 # The first part of the address must not be the one of the page, which would hide it
 FILES_PATH: Final = Path(__file__).parent / "www"
@@ -88,6 +88,8 @@ async def async_show_page(hass: HomeAssistant) -> None:
             sidebar_title="Schlummer",
             sidebar_icon="mdi:sleep",
             module_url=f"{PAGE_FILE_URL}?v={CARD_VERSION}",
+            # The header stays below the status bar of a phone while scrolling
+            handle_safe_area=True,
         )
     except ValueError:
         # Recording sleep is more important than the page

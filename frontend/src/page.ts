@@ -17,10 +17,10 @@ import { type Clock, addDays, daysBetween } from "./time";
 import type { HomeAssistant, LiveView, Period, ViewEvent } from "./types";
 
 const TABS = {
-  today: { label: "pageToday", icon: "mdi:sleep" },
-  history: { label: "pageHistory", icon: "mdi:chart-timeline" },
-  growth: { label: "pageGrowth", icon: "mdi:human-male-height" },
-} as const satisfies Record<string, { label: TextKey; icon: string }>;
+  today: "pageToday",
+  history: "pageHistory",
+  growth: "pageGrowth",
+} as const satisfies Record<string, TextKey>;
 
 type Tab = keyof typeof TABS;
 
@@ -165,14 +165,16 @@ export class SchlummerPage extends ChildSections {
   protected override render() {
     const { t, view, clock, tab } = this;
     return html`
-      <div class="bar">
-        <ha-menu-button .hass=${this.hassObject} .narrow=${this.narrow}></ha-menu-button>
-        <h1>Schlummer</h1>
+      <header class="top">
+        <div class="bar">
+          <ha-menu-button .hass=${this.hassObject} .narrow=${this.narrow}></ha-menu-button>
+          <h1>Schlummer</h1>
+          <button class="quiet" popovertarget="menu" aria-label=${t("more")}>
+            <ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon>
+          </button>
+        </div>
         ${this.device ? this.renderTabs() : nothing}
-        <button class="quiet" popovertarget="menu" aria-label=${t("more")}>
-          <ha-icon icon="mdi:dots-vertical" aria-hidden="true"></ha-icon>
-        </button>
-      </div>
+      </header>
       ${this.renderMenu()}
       <main>
         ${this.family.length > 1 ? this.renderChildren() : nothing}
@@ -204,8 +206,7 @@ export class SchlummerPage extends ChildSections {
               aria-current=${name === tab ? "page" : nothing}
               @click=${this.follow}
             >
-              <ha-icon icon=${TABS[name].icon} aria-hidden="true"></ha-icon>
-              ${t(TABS[name].label)}
+              ${t(TABS[name])}
             </a>
           `,
         )}
@@ -371,21 +372,28 @@ export class SchlummerPage extends ChildSections {
     ...ChildSections.styles,
     css`
       :host {
+        /* The page keeps clear of the notch and the status bar itself (handle_safe_area) */
+        --schlummer-top: var(--safe-area-inset-top, 0px);
+        --schlummer-bottom: var(--safe-area-inset-bottom, 0px);
+        --schlummer-left: var(--safe-area-content-inset-left, var(--safe-area-inset-left, 0px));
+        --schlummer-right: var(--safe-area-content-inset-right, var(--safe-area-inset-right, 0px));
         min-height: 100%;
         background: var(--primary-background-color);
       }
-      .bar {
+      .top {
         position: sticky;
         z-index: 2;
         top: 0;
+        padding: var(--schlummer-top) var(--schlummer-right) 0 var(--schlummer-left);
+        background: var(--app-header-background-color, var(--primary-color));
+        color: var(--app-header-text-color, var(--text-primary-color, #fff));
+      }
+      .bar {
         display: flex;
         align-items: center;
         gap: 4px;
         height: var(--header-height, 56px);
         padding: 0 8px;
-        border-bottom: var(--app-header-border-bottom, none);
-        background: var(--app-header-background-color, var(--primary-color));
-        color: var(--app-header-text-color, var(--text-primary-color, #fff));
       }
       h1 {
         flex: 1;
@@ -407,48 +415,30 @@ export class SchlummerPage extends ChildSections {
       }
       .tabs {
         display: flex;
-        align-self: stretch;
+        padding: 0 8px;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--divider-color);
+        scrollbar-width: none;
       }
       .tabs a {
         padding: 0 16px;
         border-bottom: 2px solid transparent;
+        white-space: nowrap;
       }
       .tabs a[aria-current] {
         border-color: currentColor;
-      }
-      /* Within reach of the thumb, as in the settings of Home Assistant */
-      :host([narrow]) .tabs {
-        position: fixed;
-        right: 0;
-        bottom: 0;
-        left: 0;
-        padding-bottom: var(--safe-area-inset-bottom, 0px);
-        border-top: 1px solid var(--schlummer-line);
-        background: var(--card-background-color, #fff);
-        color: var(--secondary-text-color);
-      }
-      :host([narrow]) .tabs a {
-        flex: 1;
-        flex-direction: column;
-        gap: 2px;
-        min-height: 60px;
-        padding: 0;
-        border: 0;
-        font-size: 12px;
-      }
-      :host([narrow]) .tabs a[aria-current] {
-        color: var(--primary-text-color);
-        box-shadow: inset 0 3px var(--primary-color);
       }
       main {
         display: grid;
         gap: 12px;
         max-width: 1080px;
         margin: 0 auto;
-        padding: 16px;
+        padding: 16px calc(16px + var(--schlummer-right)) calc(16px + var(--schlummer-bottom))
+          calc(16px + var(--schlummer-left));
       }
       :host([narrow]) main {
-        padding: 8px 8px calc(80px + var(--safe-area-inset-bottom, 0px));
+        padding: 8px calc(8px + var(--schlummer-right)) calc(16px + var(--schlummer-bottom))
+          calc(8px + var(--schlummer-left));
       }
       .children {
         display: flex;
@@ -515,7 +505,7 @@ export class SchlummerPage extends ChildSections {
         color-scheme: dark;
       }
       #menu {
-        inset: calc(var(--safe-area-inset-top, 0px) + 4px) 8px auto auto;
+        inset: calc(var(--schlummer-top) + 4px) calc(var(--schlummer-right) + 8px) auto auto;
         margin: 0;
         padding: 8px 0;
         border: 1px solid var(--schlummer-line);
