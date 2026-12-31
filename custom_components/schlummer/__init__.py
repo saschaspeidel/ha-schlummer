@@ -21,7 +21,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
 from .csv_import import ImportView
 from .export import ExportView
-from .frontend import async_load_card, async_serve_card
+from .frontend import async_load_card, async_serve_files
 from .growth import async_get_growth_reference
 from .manager import ChildManager
 from .notifications import MeasurementNotifier, TiredNotifier
@@ -50,7 +50,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register what exists only once, no matter how often the entry reloads."""
     async_setup_services(hass)
     async_setup_websocket_api(hass)
-    await async_serve_card(hass)
+    await async_serve_files(hass)
     hass.http.register_view(ExportView())
     hass.http.register_view(ImportView())
     return True
