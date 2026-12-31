@@ -467,6 +467,7 @@ def test_forecast_of_the_night() -> None:
     assert forecast is not None
     assert forecast.expected == at("8 07:30")
     assert (forecast.earliest, forecast.latest) == (at("8 07:15"), at("8 07:45"))
+    assert forecast.original == forecast.expected
 
 
 def test_forecast_of_a_nap() -> None:
@@ -479,12 +480,31 @@ def test_forecast_of_a_nap() -> None:
 
     def expected(now: str) -> datetime | None:
         forecast = forecast_wake(phases, SETTINGS, TZ, at(now))
+        # The first forecast never changes
+        assert forecast is None or forecast.original == at("8 12:50")
         return forecast and forecast.expected
 
     assert expected("8 12:05") == at("8 12:50")
     assert expected("8 12:55") == at("8 13:50")
     # No other day is left to compare with
     assert expected("8 14:30") == at("8 12:50")
+
+
+def test_original_forecast_outlives_old_days() -> None:
+    """A nap that leaves the 14 days during the sleep still counts for it."""
+    lengths = (120, 30, 40, 50, 60, 70, 80)
+    naps = [
+        phase(at(f"{day} 12:00"), at(f"{day} 12:00") + minutes(length))
+        for day, length in zip((1, 9, 10, 11, 12, 13, 14), lengths, strict=True)
+    ]
+    phases = [*naps, phase(at("15 12:00"), None)]
+    first, later = (
+        forecast_wake(phases, SETTINGS, TZ, at(now)) for now in ("15 12:00", "15 12:01")
+    )
+    assert first is not None
+    assert later is not None
+    assert first.original == later.original == first.expected == at("15 13:00")
+    assert later.expected == at("15 12:55")
 
 
 def test_forecast_of_an_additional_nap() -> None:

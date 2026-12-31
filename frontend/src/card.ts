@@ -48,6 +48,8 @@ const DOCUMENTATION = "https://github.com/saschaspeidel/ha-schlummer";
 const TICK = 10_000;
 /** Time until the next attempt if Schlummer does not answer, in milliseconds. */
 const RETRY = 5_000;
+/** A smaller change of the forecast is not worth mentioning, in milliseconds. */
+const FORECAST_TOLERANCE = 5 * 60_000;
 /** Durations of an interruption that need a single tap, in minutes. */
 const QUICK_MINUTES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 /** Durations of the sound that need a single tap, in minutes. */
@@ -761,7 +763,9 @@ export class SchlummerCard extends LitElement {
 
   private renderWakeUp(wakeUp: WakeForecast, clock: Clock) {
     const { t } = this;
-    const remaining = (Date.parse(wakeUp.expected) - this.now) / 1000;
+    const expected = Date.parse(wakeUp.expected);
+    const remaining = (expected - this.now) / 1000;
+    const hasChanged = Math.abs(expected - Date.parse(wakeUp.original)) >= FORECAST_TOLERANCE;
     return html`
       <section aria-labelledby="wake">
         <h3 id="wake">${t("wakeUp")}</h3>
@@ -771,6 +775,13 @@ export class SchlummerCard extends LitElement {
           </strong>
           <span class="secondary">${t("around", { time: clock.time(wakeUp.expected) })}</span>
         </p>
+        ${
+          hasChanged
+            ? html`<p class="secondary">
+                ${t("originally", { time: clock.time(wakeUp.original) })}
+              </p>`
+            : nothing
+        }
         <p class="secondary">
           ${t("between", { from: clock.time(wakeUp.earliest), to: clock.time(wakeUp.latest) })}
         </p>

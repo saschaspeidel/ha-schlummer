@@ -124,6 +124,7 @@ SENSORS: Final = (
             {
                 "earliest": overview.wake_up.earliest,
                 "latest": overview.wake_up.latest,
+                "original": overview.wake_up.original,
             }
             if overview.wake_up
             else None

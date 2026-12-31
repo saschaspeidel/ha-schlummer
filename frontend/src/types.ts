@@ -65,6 +65,8 @@ export interface WakeForecast {
   earliest: string;
   expected: string;
   latest: string;
+  /** What was expected when the child fell asleep. */
+  original: string;
 }
 
 /** The sound to fall asleep to. It is playing if there is an end. */

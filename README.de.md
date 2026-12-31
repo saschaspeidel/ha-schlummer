@@ -398,7 +398,8 @@ measurement,2026-12-02,,,,11.4
   Nickerchen vergleicht es mit dem gleichen Nickerchen der anderen Tage, bei weniger als
   fünf mit allen. Für die Nacht zählt die übliche Uhrzeit am Morgen genauso viel wie die
   Dauer. Schläft das Kind länger als sonst, zählen nur Tage mit noch längerem Schlaf,
-  sofern es mindestens drei gibt. Bei weniger als fünf Nickerchen oder Nächten gibt es keine
+  sofern es mindestens drei gibt. Die Karte zeigt dann zusätzlich, was beim Einschlafen
+  erwartet wurde. Bei weniger als fünf Nickerchen oder Nächten gibt es keine
   Prognose.
 - Der voraussichtliche Nachtschlaf rechnet mit Nickerchen, die so lang sind wie die der
   letzten sieben Tage, oder mit einer Stunde, wenn weniger als drei erfasst sind. Steht noch
