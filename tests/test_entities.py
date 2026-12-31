@@ -142,8 +142,22 @@ async def test_recording_with_the_buttons(
     assert state(hass, "state", "child-b").state == "unknown"
 
 
-async def test_night_sensors(hass: HomeAssistant, devices: dict[str, str]) -> None:
+async def enable_time_awake(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Enable the sensor of child A that is off by default."""
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("sensor", DOMAIN, "child-a_today_awake")
+    assert entity_id is not None
+    assert hass.states.get(entity_id) is None
+    registry.async_update_entity(entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_night_sensors(
+    hass: HomeAssistant, entry: MockConfigEntry, devices: dict[str, str]
+) -> None:
     """The example of the specification arrives at the sensors."""
+    await enable_time_awake(hass, entry)
     await act(
         hass,
         "create_sleep",
@@ -163,9 +177,13 @@ async def test_night_sensors(hass: HomeAssistant, devices: dict[str, str]) -> No
 
 
 async def test_time_awake_grows(
-    hass: HomeAssistant, devices: dict[str, str], freezer: FrozenDateTimeFactory
+    hass: HomeAssistant,
+    entry: MockConfigEntry,
+    devices: dict[str, str],
+    freezer: FrozenDateTimeFactory,
 ) -> None:
     """The sensors follow the clock without a new record."""
+    await enable_time_awake(hass, entry)
     await act(
         hass,
         "create_sleep",

@@ -10,10 +10,7 @@ from typing import Final
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import (
-    ConfigEntryError,
-    UnsupportedStorageVersionError,
-)
+from homeassistant.exceptions import ConfigEntryError, UnsupportedStorageVersionError
 from homeassistant.helpers import (
     config_validation as cv,
     device_registry as dr,
@@ -62,18 +59,22 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 async def async_setup_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> bool:
     """Load the records of all children and register their devices."""
     try:
-        return await _async_setup_children(hass, entry)
+        entry.runtime_data = await _async_setup_children(hass, entry)
     except UnsupportedStorageVersionError as err:
         # Happens after a downgrade. The files are left untouched.
         raise ConfigEntryError(
             translation_domain=DOMAIN, translation_key="records_too_new"
         ) from err
+    entry.async_on_unload(async_load_card(hass))
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
+    return True
 
 
 async def _async_setup_children(
     hass: HomeAssistant, entry: SchlummerConfigEntry
-) -> bool:
-    """Do the actual setup."""
+) -> SchlummerData:
+    """Load the children and start everything that runs in the background."""
     index = ChildIndex(hass)
     await index.async_load()
     runtime = await async_get_runtime(hass)
@@ -113,11 +114,7 @@ async def _async_setup_children(
     await index.async_replace(current | removed)
     runtime.async_keep(current)
 
-    entry.async_on_unload(async_load_card(hass))
-    entry.runtime_data = SchlummerData(index=index, children=children)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
-    return True
+    return SchlummerData(index=index, children=children)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> bool:

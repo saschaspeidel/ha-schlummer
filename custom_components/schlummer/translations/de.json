@@ -48,6 +48,8 @@
             "sex": "Geschlecht"
           },
           "data_description": {
+            "name": "So heißt das Kind in der Karte, in Nachrichten und als Gerät.",
+            "birth_date": "Daraus ergeben sich das Alter, die Richtwerte für das Wachfenster und die Perzentilen.",
             "due_date": "Optional. Bei Frühgeborenen rechnet Schlummer dann mit dem korrigierten Alter.",
             "sex": "Optional. Wird nur für die WHO-Perzentilen verwendet. Ohne Angabe werden keine Perzentilen gezeigt."
           }
@@ -64,6 +66,8 @@
             "interruption_minutes": "Standarddauer einer Unterbrechung"
           },
           "data_description": {
+            "night_start": "Schlaf ab 30 Minuten vor dieser Uhrzeit zählt als Nachtschlaf.",
+            "night_end": "Schlaf ab dieser Uhrzeit zählt wieder als Nickerchen.",
             "wake_window_min": "Optional. Wachzeit, nach der das Kind frühestens wieder schlafen kann.",
             "wake_window_max": "Optional. Wachzeit, nach der das Kind spätestens wieder schlafen sollte.",
             "no_naps": "Schlummer empfiehlt dann nur noch eine Zeit für die Nacht.",
@@ -75,6 +79,9 @@
           "description": "Wer bringt das Kind ins Bett? Du kannst eine Person aus Home Assistant verknüpfen, sie wird dann bei Anmeldung vorausgewählt. Ohne Verknüpfung genügt der Name.",
           "data": {
             "caregivers": "Bezugspersonen"
+          },
+          "data_description": {
+            "caregivers": "Optional. Sie stehen in der Karte zur Auswahl, wenn das Kind einschläft."
           }
         },
         "notifications": {
@@ -89,6 +96,7 @@
             "notify_quiet_end": "Ruhezeit endet um"
           },
           "data_description": {
+            "notify_enabled": "Schickt den Empfängern eine Nachricht, bevor das Kind müde wird. Die Erinnerung an Gewicht und Größe ist davon unabhängig.",
             "notify_recipients": "In der Companion-App hat die Nachricht eine Schaltfläche „Eingeschlafen“.",
             "notify_lead_minutes": "So lange vor dem empfohlenen Schlaf kommt die Nachricht.",
             "notify_measurement_days": "So viele Tage nach der letzten Messung kommt eine Erinnerung an dieselben Empfänger, tagsüber und außerhalb der Ruhezeit. 0 schaltet sie aus.",
@@ -114,10 +122,14 @@
           "data_description": {
             "sound_player": "Der Player muss seine Lautstärke von Home Assistant einstellen lassen.",
             "sound_media": "Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, sollte sie so lang sein wie der Timer.",
+            "sound_automatic": "Sonst startest du das Geräusch in der Karte oder mit der Aktion „start_sound“.",
             "sound_minutes": "Danach stoppt das Geräusch, und die vorherige Lautstärke kehrt zurück.",
             "sound_fade_minutes": "So lange vor dem Ende wird das Geräusch leiser. 0 schaltet das Ausblenden aus.",
+            "sound_volume": "Gilt, wenn das Geräusch außerhalb der Nacht startet.",
+            "sound_volume_night": "Gilt, wenn das Geräusch in der Nacht des Kindes startet.",
             "sound_volume_max": "Dreht jemand den Player während des Geräuschs lauter, stellt Schlummer ihn auf diesen Wert zurück.",
-            "sound_light": "Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus."
+            "sound_light": "Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus.",
+            "sound_light_brightness": "Auf diesen Wert wird die Lampe gedimmt."
           }
         }
       }
@@ -230,6 +242,9 @@
     },
     "sound_failed": {
       "message": "Der Media Player hat das Geräusch nicht gestartet."
+    },
+    "sound_not_stopped": {
+      "message": "Der Media Player hat nicht gestoppt. Schlummer versucht es weiter, stoppe ihn sonst direkt am Gerät."
     },
     "before_birth": {
       "message": "Der Tag liegt vor der Geburt des Kindes."
@@ -479,7 +494,7 @@
         },
         "location": {
           "name": "Ort",
-          "description": "Wo das Kind geschlafen hat."
+          "description": "Wo das Kind geschlafen hat. Ohne Angabe im Bett."
         },
         "caregiver": {
           "name": "Bezugsperson",

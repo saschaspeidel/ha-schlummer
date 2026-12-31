@@ -445,3 +445,18 @@ async def test_export_of_winter_time(
     assert row["start"] == "2026-10-25 02:30:00+02:00"
     assert row["end"] == "2026-10-25 02:30:00+01:00"
     assert row["net_minutes"] == "60"
+
+
+def test_percentiles_end_with_the_tables() -> None:
+    """After five years there are no lines, and without the sex there never are."""
+    reference = GrowthReference(json.loads(DATA_PATH.read_text(encoding="utf-8")))
+    born = {**CHILD_CONFIG, "birth_date": "2020-01-01"}
+    assert (
+        reference.curves(WEIGHT, ChildSettings.from_config(born), date(2026, 1, 1))
+        == []
+    )
+    points = reference.curves(
+        WEIGHT, ChildSettings.from_config({**born, "sex": "male"}), date(2026, 1, 1)
+    )
+    assert "2024-12-01" < points[-1]["day"] < "2025-02-01"
+    assert reference.percentile(WEIGHT, "male", 3000, 20) is None

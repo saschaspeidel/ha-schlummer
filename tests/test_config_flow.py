@@ -225,7 +225,8 @@ async def test_invalid_profile(
     """The first step explains what is wrong and can be corrected."""
     result = await submit(hass, await start(hass, entry), PROFILE | changes)
     assert (result["step_id"], result["errors"]) == ("profile", errors)
-    assert (await submit(hass, result, PROFILE))["step_id"] == "sleep"
+    result = await submit(hass, result, PROFILE, SLEEP, {}, {}, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 @pytest.mark.parametrize(
@@ -249,7 +250,8 @@ async def test_invalid_sleep(
     """The second step explains what is wrong and can be corrected."""
     result = await submit(hass, await start(hass, entry), PROFILE, SLEEP | changes)
     assert (result["step_id"], result["errors"]) == ("sleep", errors)
-    assert (await submit(hass, result, SLEEP))["step_id"] == "caregivers"
+    result = await submit(hass, result, SLEEP, {}, {}, {})
+    assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
 @pytest.mark.parametrize(
@@ -284,6 +286,14 @@ async def test_invalid_caregivers(
     )
     result = await submit(hass, result, {}, {}, {})
     assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+def test_every_field_is_explained() -> None:
+    """No field of the settings is left without a description."""
+    folder = Path(__file__).parents[1] / "custom_components/schlummer/translations"
+    texts = json.loads((folder / "en.json").read_text(encoding="utf-8"))
+    for step in texts["config_subentries"]["child"]["step"].values():
+        assert step["data"].keys() == step["data_description"].keys()
 
 
 def test_translations_have_the_same_keys() -> None:
@@ -393,6 +403,9 @@ async def test_invalid_notifications_and_sound(
     steps: list[dict[str, Any]],
     errors: dict[str, str],
 ) -> None:
-    """The last two steps explain what is wrong."""
+    """The last two steps explain what is wrong and can be corrected."""
     result = await submit(hass, await start(hass, entry), PROFILE, SLEEP, {}, *steps)
     assert result["errors"] == errors
+    corrections: list[dict[str, Any]] = [{}, {}][len(steps) - 1 :]
+    result = await submit(hass, result, *corrections)
+    assert result["type"] is FlowResultType.CREATE_ENTRY
