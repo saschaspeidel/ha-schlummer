@@ -249,6 +249,11 @@ describe("sound", () => {
     ]);
   });
 
+  it("tells if the player did not stop", async () => {
+    await showSound("2026-12-02T12:01:00+00:00", "sound_not_stopped");
+    expect(text()).toContain("exceptions.sound_not_stopped.message");
+  });
+
   it("is hidden without a sound", async () => {
     await show();
     mock.send(makeView());

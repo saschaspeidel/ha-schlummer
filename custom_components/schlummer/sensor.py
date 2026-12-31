@@ -68,6 +68,8 @@ def _duration_sensor(
     key: str,
     value: Callable[[Overview], int | None],
     state_class: SensorStateClass,
+    *,
+    enabled: bool = True,
 ) -> SchlummerSensorDescription:
     """Describe a sensor for a duration."""
     return SchlummerSensorDescription(
@@ -76,6 +78,7 @@ def _duration_sensor(
         device_class=SensorDeviceClass.DURATION,
         native_unit_of_measurement=UnitOfTime.MINUTES,
         state_class=state_class,
+        entity_registry_enabled_default=enabled,
         value=value,
     )
 
@@ -130,6 +133,8 @@ SENSORS: Final = (
         "today_awake",
         lambda overview: _minutes(overview.today.awake),
         SensorStateClass.TOTAL,
+        # Changes every minute while the child is awake, which fills the history
+        enabled=False,
     ),
     _duration_sensor(
         "today_nap_sleep",

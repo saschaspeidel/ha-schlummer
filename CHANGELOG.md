@@ -4,6 +4,21 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.4.1] - 2026-12-31
+
+### Fixed
+
+- `stop_sound` and the card report it if the player does not stop or cannot be reached.
+  Schlummer tries to stop it again instead of forgetting it
+
+### Changed
+
+- Every field of the settings has an explanation
+- The sensor for the time awake of today is disabled in new installations, as it changes
+  every minute. Existing installations keep it
+- The README explains all settings, the fields of the actions, the known limitations and how
+  to remove Schlummer
+
 ## [1.4.0] - 2026-12-29
 
 ### Added
@@ -82,6 +97,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.4.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.4.1
 [1.4.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.4.0
 [1.3.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.3.0
 [1.2.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.2.0

@@ -44,13 +44,57 @@ folder `custom_components` of your configuration and restart Home Assistant.
 You can add, edit and remove children on the page of the integration. These settings
 exist per child:
 
-| Step | Settings |
+### Settings: Child
+
+| Field | Meaning |
 | --- | --- |
-| Child | Name, date of birth, due date for children born preterm, sex for the percentiles |
-| Sleep | Start and end of the night (19:00 to 07:00), own wake window, no more naps, length of an interruption (5 minutes) |
-| Caregivers | People from Home Assistant with their own label, or just names |
-| Notifications | Recipients, lead time (15 minutes), reminder for weight and height (30 days), quiet hours |
-| Sound | Player, sound, automatic start, timer, fading, volumes, dimming a light |
+| Name | Required. What the child is called in the card, in messages and as a device. |
+| Date of birth | Required. The age, the guide values for the wake window and the percentiles are based on it. |
+| Due date | Optional. For children born early, Schlummer then uses the corrected age. |
+| Sex | Optional. Only used for the WHO growth percentiles. Without it, no percentiles are shown. |
+
+### Settings: Sleep
+
+| Field | Meaning |
+| --- | --- |
+| Night starts at | Sleep that starts up to 30 minutes before this time, or later, is night sleep. Default: 19:00. |
+| Night ends at | From this time on, sleep is a nap again. Default: 07:00. |
+| Shortest wake window | Optional. Time awake after which the child can sleep again at the earliest. |
+| Longest wake window | Optional. Time awake after which the child should sleep again at the latest. |
+| No longer takes naps | Schlummer then only suggests a time for the night. Default: off. |
+| Default length of an interruption | Used when you count an interruption with a single tap. You can change it afterwards. Default: 5 min. |
+
+### Settings: Caregivers
+
+| Field | Meaning |
+| --- | --- |
+| Caregivers | Optional. You can choose from them in the card when the child falls asleep. |
+
+### Settings: Notifications
+
+| Field | Meaning |
+| --- | --- |
+| Notify before the next sleep | Sends a message to the recipients before the child gets tired. The reminder for weight and height does not depend on it. Default: off. |
+| Recipients | In the companion app, the message has a button "Fell asleep". |
+| Lead time | The message is sent this long before the suggested sleep. Default: 15 min. |
+| Reminder for weight and height | This many days after the latest measurement, the same recipients get a reminder, during the day and outside of the quiet hours. 0 turns it off. Default: 30 days. |
+| Quiet hours start at | Optional. No message is sent during the quiet hours. |
+| Quiet hours end at | Optional. A held back message is still sent afterwards if the suggestion is still valid. |
+
+### Settings: Sound to fall asleep
+
+| Field | Meaning |
+| --- | --- |
+| Media player | Home Assistant must be able to set the volume of the player. |
+| Sound | An audio file from the media of Home Assistant. If the player cannot repeat, it should be as long as the timer. |
+| Start automatically with "Fell asleep" | Otherwise, start the sound in the card or with the action "start_sound". Default: off. |
+| Timer | Afterwards the sound stops, and the previous volume is restored. Default: 45 min. |
+| Fade out | The sound gets quieter this long before the end. 0 turns the fading off. Default: 0 min. |
+| Volume during the day | Used when the sound starts outside of the night. Default: 15 %. |
+| Volume at night | Used when the sound starts in the night of the child. Default: 10 %. |
+| Maximum volume | If somebody turns up the player during the sound, Schlummer sets it back to this value. Default: 30 %. |
+| Light to dim at night | Optional. Dimmed when the sound starts at night. A light that is off stays off. |
+| Brightness of the light | The light is dimmed to this value. Default: 10 %. |
 
 ## Card
 
@@ -92,8 +136,10 @@ Every child is a device with these entities:
   interruption and turns off when the child gets up.
 - Buttons for **Fell asleep**, **Interruption** and **Got up**.
 - Sensors for the state, awake or asleep since, the next suggested sleep, the expected
-  bedtime, the expected wake-up while the child is asleep, the time awake and the naps of today, the last night, and who last put the
-  child to bed.
+  bedtime, the expected wake-up while the child is asleep, the time awake and the naps of today, the
+  last night, and who last put the child to bed.
+- The sensor for the time awake of today changes every minute. In new installations it is
+  disabled, and you can enable it in the settings of the entity.
 - Sensors for the latest **weight** and **height**, with the day of the measurement as an
   attribute. If the sex is set, there are also sensors for both percentiles.
 
@@ -108,6 +154,35 @@ Every child is a device with these entities:
 | `export_csv` | Returns the CSV text of a period as its response |
 
 The actions for sleep and measurements return the entry if you ask for a response.
+
+### Fields of the actions
+
+| Field | Used by | Meaning |
+| --- | --- | --- |
+| `device_id` | all | Required. The child, as a device. |
+| `caregiver` | `start_sleep` | Name of the person who put the child to bed. Leave it out to choose the person linked to the user. |
+| `caregiver` | `create_sleep`, `update_sleep` | Name of the person who put the child to bed. An empty text clears the field. |
+| `duration` | `add_interruption` | Duration in minutes. Without it, the default of the child applies. |
+| `duration` | `start_sound` | Time until the stop in minutes. Without it, the setting of the child applies. |
+| `interruption_id` | `undo_interruption` | Only undo this interruption instead of the last one. |
+| `start` | `create_sleep` | Required. When the child fell asleep. |
+| `start` | `update_sleep` | When the child fell asleep. |
+| `type` | `create_sleep` | Without a type, it follows from the start and the night of the child. |
+| `type` | `update_sleep` | Nap or night sleep. |
+| `end` | `create_sleep`, `update_sleep` | When the child got up. Without an end, the sleep is still running. |
+| `interruptions` | `create_sleep`, `update_sleep` | List of interruptions, each with a time and a duration in minutes. It replaces the existing list. |
+| `note` | `create_sleep`, `update_sleep` | Any text, up to 1000 characters. |
+| `location` | `create_sleep` | Where the child slept. Without it, in bed. |
+| `location` | `update_sleep` | Where the child slept. |
+| `sleep_id` | `update_sleep`, `delete_sleep` | Required. ID of the sleep phase, from the response of another action. |
+| `revision` | `update_sleep`, `delete_sleep`, `update_measurement`, `delete_measurement` | If set, the action fails if the entry has been changed since this revision. |
+| `day` | `create_measurement` | Day of the measurement. Today, if not specified. |
+| `day` | `update_measurement` | Day of the measurement. |
+| `weight` | `create_measurement`, `update_measurement` | Weight in kilograms. |
+| `height` | `create_measurement`, `update_measurement` | Height in centimeters. |
+| `measurement_id` | `update_measurement`, `delete_measurement` | Required. ID of the measurement from the response of another action. |
+| `first` | `export_csv` | Required. Start of the period. |
+| `last` | `export_csv` | End of the period. Today, if not specified. |
 
 ## Examples
 
@@ -218,6 +293,8 @@ of the child. No sounds are included.
   timer.
 - At night, a quieter volume applies, and a light that is on can be dimmed. A light that
   is off stays off.
+- If the player does not stop, the card and the action tell you. Schlummer tries it again
+  every minute, five times in total.
 - Problems with the player never prevent the sleep from being recorded. The card shows
   the reason.
 
@@ -349,6 +426,17 @@ To report a problem, open an [issue](https://github.com/saschaspeidel/ha-schlumm
 and attach the diagnostics from the menu of the integration. They contain the times of
 the last 20 sleep phases, but no names, dates of birth, notes or measured values.
 
+## Known limitations
+
+- Sleep has to be recorded by hand or by your own automations. Schlummer does not detect it.
+- Learned suggestions and the expected wake-up need at least five comparable days, and
+  some days to adapt to a change such as an illness or a journey.
+- A child has one running sleep at a time and one measurement per day.
+- The sound needs a player whose volume Home Assistant can set. One light can be dimmed.
+- The WHO percentiles end at five years.
+- The button in a message and removing old messages need the companion app.
+- Every user of Home Assistant can see and change the records of all children.
+
 ## Data
 
 - All data stays in Home Assistant. There is no cloud and no telemetry.
@@ -357,6 +445,16 @@ the last 20 sleep phases, but no names, dates of birth, notes or measured values
   records permanently.
 - Removing the integration keeps the records as well. Set it up again to restore or
   delete them.
+
+### Removing Schlummer
+
+1. To delete the records too, first remove every child on the page of the integration. Then
+   open **Settings > Repairs** and select **Delete records permanently** for each of them.
+   This cannot be undone.
+2. Open **Settings > Devices & services > Schlummer** and select **Delete** in the menu.
+3. Remove the cards from your dashboards.
+4. Remove Schlummer in the Marketplace, or delete the folder
+   `custom_components/schlummer`, and restart Home Assistant.
 
 ## Development
 

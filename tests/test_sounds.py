@@ -341,15 +341,93 @@ async def test_errors_never_block_the_recording(
     assert caught.value.translation_key == error
 
 
-async def test_volume_stays_low_if_the_player_does_not_stop(
-    hass: HomeAssistant, entry: MockConfigEntry, player: FakePlayer
+async def test_player_that_does_not_stop(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
 ) -> None:
-    """Restoring the volume of a playing player could wake the child."""
+    """It is reported and tried again. The volume stays low until it worked."""
     await act(hass, "start_sound")
     player.broken = {"media_stop", "media_pause"}
-    await act(hass, "stop_sound")
-    assert player.volume == 0.2
+    with pytest.raises(HomeAssistantError) as caught:
+        await act(hass, "stop_sound")
+    assert caught.value.translation_key == "sound_not_stopped"
+    assert sound(entry).error == "sound_not_stopped"
+    assert sound(entry).session is not None
+    # Restoring the volume of a playing player could wake the child
+    assert player.volume <= 0.2
+
+    player.broken = set()
+    await wait(hass, freezer, 61)
     assert sound(entry).session is None
+    assert sound(entry).error is None
+    assert player.volume == 0.6
+
+
+async def test_player_that_never_stops(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+) -> None:
+    """After some attempts, Schlummer gives up. The card still tells the reason."""
+    await act(hass, "start_sound")
+    player.broken = {"media_stop", "media_pause"}
+    with pytest.raises(HomeAssistantError):
+        await act(hass, "stop_sound")
+    for _ in range(3):
+        await wait(hass, freezer, 61)
+    assert sound(entry).session is not None
+    await wait(hass, freezer, 61)
+    assert sound(entry).session is None
+    assert sound(entry).error == "sound_not_stopped"
+    assert player.volume <= 0.2
+
+
+async def test_stop_while_the_player_is_unreachable(
+    hass: HomeAssistant, entry: MockConfigEntry, player: FakePlayer
+) -> None:
+    """The action fails, and the player stops as soon as it is back."""
+    await act(hass, "start_sound")
+    player.set_state("unavailable")
+    with pytest.raises(HomeAssistantError) as caught:
+        await act(hass, "stop_sound")
+    assert caught.value.translation_key == "sound_player_unavailable"
+    player.set_state("playing")
+    await hass.async_block_till_done()
+    assert sound(entry).session is None
+    assert player.volume == 0.6
+
+
+async def test_player_was_deleted(
+    hass: HomeAssistant, entry: MockConfigEntry, player: FakePlayer
+) -> None:
+    """There is nothing left to stop or to restore."""
+    await act(hass, "start_sound")
+    player.calls.clear()
+    with patch.object(SoundPlayer, "_entity_id", return_value=None):
+        await act(hass, "stop_sound")
+        with pytest.raises(HomeAssistantError) as caught:
+            await act(hass, "start_sound")
+    assert caught.value.translation_key == "sound_player_unavailable"
+    assert sound(entry).session is None
+    assert player.calls == []
+
+
+async def test_timer_starts_again_while_fading(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+) -> None:
+    """A longer timer brings back the volume from before the fading."""
+    await act(hass, "start_sound")
+    await wait(hass, freezer, 29 * 60 + 30)
+    assert player.volume == pytest.approx(0.1)
+    await act(hass, "start_sound", duration=10)
+    assert player.volume == pytest.approx(0.2)
+    assert sound(entry).session is not None
 
 
 async def test_child_without_sound(hass: HomeAssistant, entry: MockConfigEntry) -> None:

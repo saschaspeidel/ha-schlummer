@@ -48,6 +48,8 @@
             "sex": "Sex"
           },
           "data_description": {
+            "name": "What the child is called in the card, in messages and as a device.",
+            "birth_date": "The age, the guide values for the wake window and the percentiles are based on it.",
             "due_date": "Optional. For children born early, Schlummer then uses the corrected age.",
             "sex": "Optional. Only used for the WHO growth percentiles. Without it, no percentiles are shown."
           }
@@ -64,6 +66,8 @@
             "interruption_minutes": "Default length of an interruption"
           },
           "data_description": {
+            "night_start": "Sleep that starts up to 30 minutes before this time, or later, is night sleep.",
+            "night_end": "From this time on, sleep is a nap again.",
             "wake_window_min": "Optional. Time awake after which the child can sleep again at the earliest.",
             "wake_window_max": "Optional. Time awake after which the child should sleep again at the latest.",
             "no_naps": "Schlummer then only suggests a time for the night.",
@@ -75,6 +79,9 @@
           "description": "Who puts the child to bed? You can link a person from Home Assistant, who is then preselected when logged in. Without a link, the name is enough.",
           "data": {
             "caregivers": "Caregivers"
+          },
+          "data_description": {
+            "caregivers": "Optional. You can choose from them in the card when the child falls asleep."
           }
         },
         "notifications": {
@@ -89,6 +96,7 @@
             "notify_quiet_end": "Quiet hours end at"
           },
           "data_description": {
+            "notify_enabled": "Sends a message to the recipients before the child gets tired. The reminder for weight and height does not depend on it.",
             "notify_recipients": "In the companion app, the message has a button \"Fell asleep\".",
             "notify_lead_minutes": "The message is sent this long before the suggested sleep.",
             "notify_measurement_days": "This many days after the latest measurement, the same recipients get a reminder, during the day and outside of the quiet hours. 0 turns it off.",
@@ -114,10 +122,14 @@
           "data_description": {
             "sound_player": "Home Assistant must be able to set the volume of the player.",
             "sound_media": "An audio file from the media of Home Assistant. If the player cannot repeat, it should be as long as the timer.",
+            "sound_automatic": "Otherwise, start the sound in the card or with the action \"start_sound\".",
             "sound_minutes": "Afterwards the sound stops, and the previous volume is restored.",
             "sound_fade_minutes": "The sound gets quieter this long before the end. 0 turns the fading off.",
+            "sound_volume": "Used when the sound starts outside of the night.",
+            "sound_volume_night": "Used when the sound starts in the night of the child.",
             "sound_volume_max": "If somebody turns up the player during the sound, Schlummer sets it back to this value.",
-            "sound_light": "Optional. Dimmed when the sound starts at night. A light that is off stays off."
+            "sound_light": "Optional. Dimmed when the sound starts at night. A light that is off stays off.",
+            "sound_light_brightness": "The light is dimmed to this value."
           }
         }
       }
@@ -230,6 +242,9 @@
     },
     "sound_failed": {
       "message": "The media player did not start the sound."
+    },
+    "sound_not_stopped": {
+      "message": "The media player did not stop. Schlummer keeps trying. If that does not help, stop it on the device."
     },
     "before_birth": {
       "message": "The day is before the birth of the child."
@@ -479,7 +494,7 @@
         },
         "location": {
           "name": "Place",
-          "description": "Where the child slept."
+          "description": "Where the child slept. Without it, in bed."
         },
         "caregiver": {
           "name": "Caregiver",

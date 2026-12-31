@@ -68,6 +68,9 @@ UNREACHABLE_STATES: Final = frozenset({STATE_UNAVAILABLE, STATE_UNKNOWN})
 
 # Time a player gets to turn on or to stop
 REACTION_TIME: Final = 10
+# A player that does not stop gets this many attempts, with a pause in between
+STOP_ATTEMPTS: Final = 5
+STOP_PAUSE: Final = timedelta(minutes=1)
 # A player that repeats a file may be idle for a moment in between
 REPEAT_GAP: Final = timedelta(seconds=15)
 FADE_STEP: Final = timedelta(seconds=5)
@@ -150,6 +153,8 @@ class SoundPlayer:
         self.error: str | None = None
         self._was_playing = False
         self._silent_since: datetime | None = None
+        # How often the player did not stop, although it should have
+        self._failed_stops = 0
         # Volume at the start of the fading, None before
         self._fading_from: float | None = None
 
@@ -207,8 +212,12 @@ class SoundPlayer:
                 self._on_change()
 
     async def async_stop(self) -> None:
-        """Stop the sound right away."""
-        await self._async_finish()
+        """Stop the sound right away.
+
+        Raises an error if the player does not stop. Schlummer then keeps trying.
+        """
+        if (reason := await self._async_finish()) is not None:
+            raise SoundError(reason)
 
     # --- Playing ------------------------------------------------------------------
 
@@ -274,6 +283,7 @@ class SoundPlayer:
     async def _async_extend(self, session: SoundSession, ends_at: datetime) -> None:
         """Start the timer again and undo a fading that has begun."""
         fading_from = self._fading_from
+        self._failed_stops = 0
         self._async_set_session(replace(session, ends_at=ends_at))
         if fading_from is not None and (entity_id := self._entity_id(session.player)):
             await self._async_set_volume(entity_id, fading_from)
@@ -292,11 +302,14 @@ class SoundPlayer:
                 domain=LIGHT_DOMAIN,
             )
 
-    async def _async_finish(self, *, stop: bool = True) -> None:
-        """Stop the player, restore it and forget the session."""
+    async def _async_finish(self, *, stop: bool = True) -> str | None:
+        """Stop the player, restore it and forget the session.
+
+        Returns why the player has not stopped, as a translation key, or None.
+        """
         async with self._lock:
             if (session := self.session) is None:
-                return
+                return None
             entity_id = self._entity_id(session.player)
             state = self.hass.states.get(entity_id) if entity_id else None
             if not self._is_reachable(session):
@@ -305,20 +318,34 @@ class SoundPlayer:
                     replace(session, ends_at=min(session.ends_at, dt_util.utcnow()))
                 )
                 self._on_change()
-                return
+                return "sound_player_unavailable"
+            reason = None
             if entity_id is not None and state is not None:
                 silent = state.state in SILENT_STATES
                 if stop and not silent:
                     silent = await self._async_silence(entity_id, state)
                 if silent:
                     await self._async_restore_player(entity_id)
-                else:
-                    # The previous volume could be much louder
+                elif stop:
+                    # The volume stays as it is, the previous one could be much louder
+                    self.error = reason = "sound_not_stopped"
+                    self._failed_stops += 1
+                    if self._failed_stops < STOP_ATTEMPTS:
+                        self._async_set_session(
+                            replace(session, ends_at=dt_util.utcnow() + STOP_PAUSE)
+                        )
+                        self._on_change()
+                        return reason
                     LOGGER.warning(
-                        "%s did not stop, so its volume stays as it is", entity_id
+                        "%s did not stop after %s attempts, so its volume stays as it is",
+                        entity_id,
+                        STOP_ATTEMPTS,
                     )
+            if reason is None and self.error == "sound_not_stopped":
+                self.error = None
             self._async_set_session(None)
             self._on_change()
+            return reason
 
     async def _async_silence(self, entity_id: str, state: State) -> bool:
         """Stop the player by any means it supports. Returns if that worked."""
@@ -362,6 +389,7 @@ class SoundPlayer:
     def _async_set_session(self, session: SoundSession | None) -> None:
         """Replace the session, save it and start its timer."""
         if session is None or self.session is None:
+            self._failed_stops = 0
             self._was_playing = False
             self._silent_since = None
         self.session = session

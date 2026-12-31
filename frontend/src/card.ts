@@ -679,6 +679,10 @@ export class SchlummerCard extends LitElement {
   private renderSound(sound: Sound) {
     const { t } = this;
     const title = html`<h3 id="sound">${t("sound")}</h3>`;
+    const problem =
+      sound.error && !this.error
+        ? html`<p class="secondary" role="status">${this.reason(sound.error)}</p>`
+        : nothing;
     if (!sound.ends_at) {
       const duration = formatDuration(sound.minutes * MINUTE);
       return html`
@@ -688,11 +692,7 @@ export class SchlummerCard extends LitElement {
             <ha-icon icon="mdi:music-note" aria-hidden="true"></ha-icon>
             ${t("startSound", { duration })}
           </button>
-          ${
-            sound.error && !this.error
-              ? html`<p class="secondary" role="status">${this.reason(sound.error)}</p>`
-              : nothing
-          }
+          ${problem}
         </section>
       `;
     }
@@ -710,6 +710,7 @@ export class SchlummerCard extends LitElement {
             <ha-icon icon="mdi:stop" aria-hidden="true"></ha-icon>${t("stopSound")}
           </button>
         </div>
+        ${problem}
         <div class="chips" role="group" aria-label=${t("timer")}>
           ${SOUND_MINUTES.map(
             (minutes) => html`

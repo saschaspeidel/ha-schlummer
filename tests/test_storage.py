@@ -8,8 +8,11 @@ import asyncio
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
+from unittest.mock import patch
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
+from pytest_homeassistant.common import async_fire_time_changed
 
 from homeassistant.core import HomeAssistant
 
@@ -21,6 +24,7 @@ from custom_components.schlummer.models import (
     SleepPhase,
     SleepType,
 )
+from custom_components.schlummer.runtime import RuntimeStore
 from custom_components.schlummer.storage import ChildStore
 
 START = datetime(2026, 12, 1, 19, 0, tzinfo=UTC)
@@ -155,3 +159,24 @@ async def test_migration_from_version_1(
     store = ChildStore(hass, "child-a")
     await store.async_load()
     assert store.records == ChildRecords(sleeps=(make_phase(),))
+
+
+async def test_notes_are_kept_apart(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory, hass_storage: dict[str, Any]
+) -> None:
+    """Notes of unknown children are forgotten, and nothing is saved needlessly."""
+    runtime = RuntimeStore(hass)
+    runtime.async_set("child-a", "sound", {"volume": 1})
+    runtime.async_set("child-b", "sound", {"volume": 2})
+    runtime.async_keep(["child-a"])
+    assert runtime.async_get("child-a", "sound") == {"volume": 1}
+    assert runtime.async_get("child-b", "sound") is None
+    freezer.tick(2)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert list(hass_storage["schlummer.runtime"]["data"]) == ["child-a"]
+
+    with patch.object(runtime, "_async_save") as save:
+        runtime.async_set("child-a", "sound", {"volume": 1})
+        runtime.async_keep(["child-a", "child-b"])
+    save.assert_not_called()

@@ -45,13 +45,57 @@ Ordner `custom_components` deiner Konfiguration und startest Home Assistant neu.
 Auf der Seite der Integration kannst du Kinder hinzufügen, bearbeiten und entfernen. Pro
 Kind gibt es diese Einstellungen:
 
-| Schritt | Einstellungen |
+### Einstellungen: Kind
+
+| Feld | Bedeutung |
 | --- | --- |
-| Kind | Name, Geburtsdatum, errechneter Termin für Frühgeborene, Geschlecht für die Perzentilen |
-| Schlaf | Beginn und Ende der Nacht (19:00 bis 07:00), eigenes Wachfenster, kein Mittagsschlaf mehr, Dauer einer Unterbrechung (5 Minuten) |
-| Bezugspersonen | Personen aus Home Assistant mit eigener Bezeichnung oder nur Namen |
-| Benachrichtigungen | Empfänger, Vorlauf (15 Minuten), Erinnerung an Gewicht und Größe (30 Tage), Ruhezeit |
-| Einschlafgeräusch | Player, Geräusch, automatischer Start, Timer, Ausblenden, Lautstärken, Lampe dimmen |
+| Name | Pflichtfeld. So heißt das Kind in der Karte, in Nachrichten und als Gerät. |
+| Geburtsdatum | Pflichtfeld. Daraus ergeben sich das Alter, die Richtwerte für das Wachfenster und die Perzentilen. |
+| Errechneter Geburtstermin | Optional. Bei Frühgeborenen rechnet Schlummer dann mit dem korrigierten Alter. |
+| Geschlecht | Optional. Wird nur für die WHO-Perzentilen verwendet. Ohne Angabe werden keine Perzentilen gezeigt. |
+
+### Einstellungen: Schlaf
+
+| Feld | Bedeutung |
+| --- | --- |
+| Nacht beginnt um | Schlaf ab 30 Minuten vor dieser Uhrzeit zählt als Nachtschlaf. Standard: 19:00. |
+| Nacht endet um | Schlaf ab dieser Uhrzeit zählt wieder als Nickerchen. Standard: 07:00. |
+| Kürzestes Wachfenster | Optional. Wachzeit, nach der das Kind frühestens wieder schlafen kann. |
+| Längstes Wachfenster | Optional. Wachzeit, nach der das Kind spätestens wieder schlafen sollte. |
+| Macht keinen Mittagsschlaf mehr | Schlummer empfiehlt dann nur noch eine Zeit für die Nacht. Standard: aus. |
+| Standarddauer einer Unterbrechung | Gilt, wenn du eine Unterbrechung mit einem Tippen zählst. Du kannst sie danach ändern. Standard: 5 min. |
+
+### Einstellungen: Bezugspersonen
+
+| Feld | Bedeutung |
+| --- | --- |
+| Bezugspersonen | Optional. Sie stehen in der Karte zur Auswahl, wenn das Kind einschläft. |
+
+### Einstellungen: Benachrichtigungen
+
+| Feld | Bedeutung |
+| --- | --- |
+| Vor dem nächsten Schlaf benachrichtigen | Schickt den Empfängern eine Nachricht, bevor das Kind müde wird. Die Erinnerung an Gewicht und Größe ist davon unabhängig. Standard: aus. |
+| Empfänger | In der Companion-App hat die Nachricht eine Schaltfläche „Eingeschlafen“. |
+| Vorlauf | So lange vor dem empfohlenen Schlaf kommt die Nachricht. Standard: 15 min. |
+| Erinnerung an Gewicht und Größe | So viele Tage nach der letzten Messung kommt eine Erinnerung an dieselben Empfänger, tagsüber und außerhalb der Ruhezeit. 0 schaltet sie aus. Standard: 30 Tage. |
+| Ruhezeit beginnt um | Optional. In der Ruhezeit kommt keine Nachricht. |
+| Ruhezeit endet um | Optional. Danach kommt eine ausgefallene Nachricht noch, solange die Empfehlung gilt. |
+
+### Einstellungen: Einschlafgeräusch
+
+| Feld | Bedeutung |
+| --- | --- |
+| Media Player | Der Player muss seine Lautstärke von Home Assistant einstellen lassen. |
+| Geräusch | Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, sollte sie so lang sein wie der Timer. |
+| Bei „Eingeschlafen“ automatisch starten | Sonst startest du das Geräusch in der Karte oder mit der Aktion „start_sound“. Standard: aus. |
+| Timer | Danach stoppt das Geräusch, und die vorherige Lautstärke kehrt zurück. Standard: 45 min. |
+| Ausblenden | So lange vor dem Ende wird das Geräusch leiser. 0 schaltet das Ausblenden aus. Standard: 0 min. |
+| Lautstärke am Tag | Gilt, wenn das Geräusch außerhalb der Nacht startet. Standard: 15 %. |
+| Lautstärke in der Nacht | Gilt, wenn das Geräusch in der Nacht des Kindes startet. Standard: 10 %. |
+| Maximallautstärke | Dreht jemand den Player während des Geräuschs lauter, stellt Schlummer ihn auf diesen Wert zurück. Standard: 30 %. |
+| Lampe in der Nacht dimmen | Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus. |
+| Helligkeit der Lampe | Auf diesen Wert wird die Lampe gedimmt. Standard: 10 %. |
 
 ## Karte
 
@@ -96,8 +140,10 @@ Jedes Kind ist ein Gerät mit diesen Entitäten:
 - Schaltflächen für **Eingeschlafen**, **Unterbrechung** und **Aufgestanden**.
 - Sensoren für den Zustand, wach oder schläft seit, den nächsten empfohlenen Schlaf, den
   voraussichtlichen Nachtschlaf, das voraussichtliche Aufwachen, solange das Kind schläft,
-  Wachzeit und Nickerchen von heute, die letzte Nacht und
-  wer das Kind zuletzt ins Bett gebracht hat.
+  Wachzeit und Nickerchen von heute, die letzte Nacht und wer das Kind zuletzt ins Bett
+  gebracht hat.
+- Der Sensor „Wachzeit heute“ ändert sich jede Minute. In neuen Installationen ist er
+  deaktiviert, du kannst ihn in den Einstellungen der Entität aktivieren.
 - Sensoren für das letzte **Gewicht** und die letzte **Größe**, mit dem Tag der Messung als
   Attribut. Ist das Geschlecht angegeben, gibt es auch Sensoren für beide Perzentilen.
 
@@ -112,6 +158,35 @@ Jedes Kind ist ein Gerät mit diesen Entitäten:
 | `export_csv` | Gibt den CSV-Text eines Zeitraums als Antwort zurück |
 
 Die Aktionen für Schlaf und Messwerte geben auf Wunsch den Eintrag als Antwort zurück.
+
+### Felder der Aktionen
+
+| Feld | Gilt für | Bedeutung |
+| --- | --- | --- |
+| `device_id` | alle | Pflichtfeld. Das Kind als Gerät. |
+| `caregiver` | `start_sleep` | Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt. |
+| `caregiver` | `create_sleep`, `update_sleep` | Name der Person, die das Kind ins Bett gebracht hat. Ein leerer Text leert das Feld. |
+| `duration` | `add_interruption` | Dauer in Minuten. Ohne Angabe gilt die Standarddauer des Kindes. |
+| `duration` | `start_sound` | Zeit bis zum Stopp in Minuten. Ohne Angabe gilt die Einstellung des Kindes. |
+| `interruption_id` | `undo_interruption` | Nur diese Unterbrechung rückgängig machen statt der letzten. |
+| `start` | `create_sleep` | Pflichtfeld. Wann das Kind eingeschlafen ist. |
+| `start` | `update_sleep` | Wann das Kind eingeschlafen ist. |
+| `type` | `create_sleep` | Ohne Angabe ergibt er sich aus dem Beginn und der Nacht des Kindes. |
+| `type` | `update_sleep` | Nickerchen oder Nachtschlaf. |
+| `end` | `create_sleep`, `update_sleep` | Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch. |
+| `interruptions` | `create_sleep`, `update_sleep` | Liste der Unterbrechungen, jeweils mit Zeitpunkt und Dauer in Minuten. Sie ersetzt die vorhandene Liste. |
+| `note` | `create_sleep`, `update_sleep` | Beliebiger Text mit bis zu 1000 Zeichen. |
+| `location` | `create_sleep` | Wo das Kind geschlafen hat. Ohne Angabe im Bett. |
+| `location` | `update_sleep` | Wo das Kind geschlafen hat. |
+| `sleep_id` | `update_sleep`, `delete_sleep` | Pflichtfeld. ID der Schlafphase aus der Antwort einer anderen Aktion. |
+| `revision` | `update_sleep`, `delete_sleep`, `update_measurement`, `delete_measurement` | Ist sie angegeben, schlägt die Aktion fehl, wenn der Eintrag seit dieser Revision geändert wurde. |
+| `day` | `create_measurement` | Tag der Messung. Ohne Angabe heute. |
+| `day` | `update_measurement` | Tag der Messung. |
+| `weight` | `create_measurement`, `update_measurement` | Gewicht in Kilogramm. |
+| `height` | `create_measurement`, `update_measurement` | Größe in Zentimetern. |
+| `measurement_id` | `update_measurement`, `delete_measurement` | Pflichtfeld. ID des Messwerts aus der Antwort einer anderen Aktion. |
+| `first` | `export_csv` | Pflichtfeld. Beginn des Zeitraums. |
+| `last` | `export_csv` | Ende des Zeitraums. Ohne Angabe heute. |
 
 ## Beispiele
 
@@ -223,6 +298,8 @@ Medien von Home Assistant. Geräusche werden nicht mitgeliefert.
   lang ist wie der Timer.
 - Nachts gilt eine geringere Lautstärke, und eine eingeschaltete Lampe lässt sich dimmen.
   Eine ausgeschaltete Lampe bleibt aus.
+- Stoppt der Player nicht, melden das die Karte und die Aktion. Schlummer versucht es jede
+  Minute erneut, insgesamt fünfmal.
 - Probleme mit dem Player verhindern nie, dass der Schlaf erfasst wird. Die Karte zeigt
   den Grund.
 
@@ -362,6 +439,19 @@ Melde Probleme als [Issue](https://github.com/saschaspeidel/ha-schlummer/issues)
 die Diagnosedaten aus dem Menü der Integration an. Sie enthalten die Zeiten der letzten 20
 Schlafphasen, aber keine Namen, Geburtsdaten, Notizen oder Messwerte.
 
+## Bekannte Einschränkungen
+
+- Schlaf wird von Hand oder durch eigene Automationen erfasst. Schlummer erkennt ihn nicht.
+- Gelernte Empfehlungen und die Aufwachprognose brauchen mindestens fünf vergleichbare Tage
+  und einige Tage, um sich an Änderungen wie eine Krankheit oder eine Reise anzupassen.
+- Ein Kind hat höchstens einen laufenden Schlaf und eine Messung pro Tag.
+- Das Einschlafgeräusch braucht einen Player, dessen Lautstärke Home Assistant einstellen
+  kann. Es lässt sich eine Lampe dimmen.
+- Die Perzentilen der WHO enden mit fünf Jahren.
+- Die Schaltfläche in einer Nachricht und das Entfernen alter Nachrichten brauchen die
+  Companion-App.
+- Jeder Benutzer von Home Assistant kann die Aufzeichnungen aller Kinder sehen und ändern.
+
 ## Daten
 
 - Alle Daten bleiben in Home Assistant. Es gibt keine Cloud und keine Telemetrie.
@@ -371,6 +461,16 @@ Schlafphasen, aber keine Namen, Geburtsdaten, Notizen oder Messwerte.
   du das Kind wiederherstellen oder die Aufzeichnungen endgültig löschen.
 - Auch wenn du die Integration entfernst, bleiben die Aufzeichnungen erhalten. Richte sie
   wieder ein, um sie wiederherzustellen oder zu löschen.
+
+### Schlummer entfernen
+
+1. Sollen auch die Aufzeichnungen weg, entferne zuerst jedes Kind auf der Seite der
+   Integration. Öffne dann **Einstellungen > Reparaturen** und wähle bei jedem Kind
+   **Aufzeichnungen endgültig löschen**. Das lässt sich nicht rückgängig machen.
+2. Öffne **Einstellungen > Geräte & Dienste > Schlummer** und wähle im Menü **Löschen**.
+3. Entferne die Karten aus deinen Dashboards.
+4. Entferne Schlummer im Marketplace, oder lösche den Ordner
+   `custom_components/schlummer`, und starte Home Assistant neu.
 
 ## Entwicklung
 
