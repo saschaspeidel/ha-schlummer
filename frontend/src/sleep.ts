@@ -74,6 +74,7 @@ export interface Draft {
   type: SleepType | "";
   start: string;
   end: string;
+  laidDown: string;
   interruptions: DraftInterruption[];
   location: string;
   caregiver: string;
@@ -94,6 +95,7 @@ export function toDraft(phase: SleepPhase, clock: Clock): Draft {
     type: phase.type,
     start: clock.local(phase.start),
     end: phase.end ? clock.local(phase.end) : "",
+    laidDown: phase.laid_down ? clock.local(phase.laid_down) : "",
     interruptions: phase.interruptions.map((item) => ({
       id: item.id,
       time: clock.local(item.at).slice(11),
@@ -121,6 +123,7 @@ export function changedFields(
   if (draft.type !== (original?.type ?? "") && draft.type) fields.type = draft.type;
   if (draft.start !== original?.start) fields.start = draft.start;
   if (draft.end !== (original?.end ?? "")) fields.end = draft.end || null;
+  if (draft.laidDown !== (original?.laidDown ?? "")) fields.laid_down = draft.laidDown || null;
   // Without a location, a new sleep takes place in bed
   if (draft.location !== (original?.location ?? DEFAULT_LOCATION))
     fields.location = draft.location || null;

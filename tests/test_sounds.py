@@ -436,3 +436,115 @@ async def test_child_without_sound(hass: HomeAssistant, entry: MockConfigEntry) 
         await act(hass, "start_sound")
     assert caught.value.translation_key == "sound_not_set_up"
     await act(hass, "stop_sound")
+
+
+def configure(hass: HomeAssistant, entry: MockConfigEntry, **data: Any) -> None:
+    """Change the settings of child A."""
+    child = entry.subentries["child-a"]
+    hass.config_entries.async_update_subentry(entry, child, data={**child.data, **data})
+
+
+async def test_sound_from_laying_down(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+) -> None:
+    """The sound starts with laying down and goes on for a while after that."""
+    configure(hass, entry, sound_after_minutes=10)
+    await hass.async_block_till_done()
+    await act(hass, "lay_down")
+    assert ("play_media", "rain.mp3") in player.calls
+    await wait(hass, freezer, 20 * 60)
+    player.calls.clear()
+    await act(hass, "start_sleep")
+    assert player.calls == []
+    # Beyond the 30 minutes of the longest duration has no effect
+    session = sound(entry).session
+    assert session is not None
+    assert session.ends_at.isoformat() == "2026-12-02T11:30:00+00:00"
+    await wait(hass, freezer, 9 * 60 + 30)
+    assert player.volume == pytest.approx(0.1)
+    await wait(hass, freezer, 30)
+    assert sound(entry).session is None
+    assert player.volume == 0.6
+
+
+async def test_sound_stops(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+) -> None:
+    """It stops when giving up, after the longest duration, or while falling asleep."""
+    await act(hass, "lay_down")
+    await act(hass, "cancel_settling")
+    assert sound(entry).session is None
+    assert ("media_stop", None) in player.calls
+
+    # A sound that has ended does not wake up the child again
+    await act(hass, "lay_down")
+    await wait(hass, freezer, 30 * 60)
+    assert sound(entry).session is None
+    player.calls.clear()
+    await act(hass, "start_sleep")
+    assert player.calls == []
+
+    await wait(hass, freezer, 60)
+    await act(hass, "end_sleep")
+    configure(hass, entry, sound_after_minutes=0)
+    await hass.async_block_till_done()
+    await act(hass, "lay_down")
+    assert sound(entry).session is not None
+    await wait(hass, freezer, 60)
+    await act(hass, "start_sleep")
+    assert sound(entry).session is None
+
+
+async def test_chosen_timer_stays(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+) -> None:
+    """A timer from the card has priority, one of the settings does not."""
+    configure(hass, entry, sound_after_minutes=10, sound_automatic=False)
+    await hass.async_block_till_done()
+    await act(hass, "lay_down")
+    assert sound(entry).session is None
+    await act(hass, "start_sound", duration=90)
+    session = sound(entry).session
+    await act(hass, "start_sleep")
+    assert sound(entry).session == session
+    await wait(hass, freezer, 60)
+    await act(hass, "end_sleep")
+
+    await act(hass, "start_sound")
+    await act(hass, "start_sleep")
+    changed = sound(entry).session
+    assert changed is not None
+    assert changed.ends_at.isoformat() == "2026-12-02T11:11:00+00:00"
+
+
+@pytest.mark.parametrize(("mode", "lasts"), [("always", True), ("night", False)])
+async def test_sound_until_getting_up(
+    hass: HomeAssistant,
+    freezer: FrozenDateTimeFactory,
+    entry: MockConfigEntry,
+    player: FakePlayer,
+    mode: str,
+    lasts: bool,
+) -> None:
+    """The sound can last until the child gets up, also after a restart."""
+    configure(hass, entry, sound_after_minutes=10, sound_until_wake=mode)
+    await hass.async_block_till_done()
+    # Without laying down, it starts now. It is noon, so this is a nap.
+    await act(hass, "start_sleep")
+    await wait(hass, freezer, 60)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await wait(hass, freezer, 3600)
+    assert (sound(entry).session is not None) is lasts
+    assert player.volume == (0.2 if lasts else 0.6)
+    await act(hass, "end_sleep")
+    assert sound(entry).session is None
+    assert player.volume == 0.6

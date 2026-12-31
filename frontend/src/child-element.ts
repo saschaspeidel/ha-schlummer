@@ -194,8 +194,8 @@ export abstract class ChildElement extends LitElement {
     if (view.available) {
       this.clockOffset = Date.parse(view.now) - Date.now();
       this.now = Date.parse(view.now);
-      // The choice was for the sleep that has just started
-      if (view.current) this.chosenCaregiver = undefined;
+      // The choice was for what has just started
+      if (view.current || view.settling) this.chosenCaregiver = undefined;
       void this.loadCurves(view);
     } else {
       // Afterwards, the settings can be different
@@ -257,10 +257,11 @@ export abstract class ChildElement extends LitElement {
     this.busy = false;
   }
 
-  protected startSleep(): void {
-    // Without a choice, the server preselects the caregiver
+  /** Begins to put the child to bed, or records that it sleeps. */
+  protected begin(action: "lay_down" | "start_sleep"): void {
+    // Without a choice, the server takes who put the child to bed, or the user
     const caregiver = this.chosenCaregiver;
-    void this.tap("start_sleep", caregiver === undefined ? {} : { caregiver });
+    void this.tap(action, caregiver === undefined ? {} : { caregiver });
   }
 
   protected setDuration(phase: SleepPhase, id: string, minutes: number): void {
@@ -276,6 +277,11 @@ export abstract class ChildElement extends LitElement {
   }
 
   protected chooseCaregiver(view: LiveView, id: string | null): void {
+    if (view.settling) {
+      // Only changes who does it, so every device shows the same
+      void this.tap("lay_down", { caregiver: id });
+      return;
+    }
     if (!view.current) {
       this.chosenCaregiver = id;
       return;

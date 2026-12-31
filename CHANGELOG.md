@@ -4,10 +4,25 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-31
+
+### Added
+
+- Putting to bed: "Lay down" begins, "Fell asleep" starts the sleep and "Did not work" stops
+  without recording any. The card, the page, buttons, actions and a binary sensor have it, also
+  without a media player. "Lay down" is optional
+- How long it took to fall asleep, in the entries, as a sensor and in the CSV file. The time of
+  laying down can be edited
+- The sound starts with "Lay down". How long it goes on after falling asleep is a setting of the
+  child, up to the whole night
 
 ### Changed
 
+- The timer in the settings of the sound is now the longest duration. Existing children keep
+  their values. The sound goes on as before until you save the settings of the child
+- The message before the next sleep disappears as soon as somebody lays the child down
+- The records have a new format. A backup of Home Assistant is needed to return to an older
+  version of Schlummer
 - Use the new names of Home Assistant for the actions of media players, lights and
   notifications. The old ones will be removed in Home Assistant 2028.2
 
@@ -147,6 +162,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.8.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.8.0
 [1.7.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.7.0
 [1.6.1]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.6.1
 [1.6.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.6.0

@@ -164,7 +164,9 @@ class TiredNotifier(_Notifier):
     @callback
     def _async_check(self) -> None:
         """Run after every change and once a minute."""
-        suggestion = self._manager.overview.suggestion
+        overview = self._manager.overview
+        # Nobody needs a reminder while the child is being put to bed
+        suggestion = None if overview.settling else overview.suggestion
         sleeps = self._manager.records.sleeps
         previous = sleeps[-1].phase_id if sleeps else None
         note = self._runtime.async_get(self._manager.child_id, NOTE_KEY) or {}

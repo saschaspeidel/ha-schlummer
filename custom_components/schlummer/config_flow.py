@@ -64,6 +64,7 @@ from .const import (
     CONF_NOTIFY_QUIET_START,
     CONF_NOTIFY_RECIPIENTS,
     CONF_SEX,
+    CONF_SOUND_AFTER_MINUTES,
     CONF_SOUND_AUTOMATIC,
     CONF_SOUND_FADE_MINUTES,
     CONF_SOUND_LIGHT,
@@ -71,6 +72,7 @@ from .const import (
     CONF_SOUND_MEDIA,
     CONF_SOUND_MINUTES,
     CONF_SOUND_PLAYER,
+    CONF_SOUND_UNTIL_WAKE,
     CONF_SOUND_VOLUME,
     CONF_SOUND_VOLUME_MAX,
     CONF_SOUND_VOLUME_NIGHT,
@@ -81,6 +83,7 @@ from .const import (
     DEFAULT_NIGHT_START,
     DEFAULT_NOTIFY_LEAD_MINUTES,
     DEFAULT_NOTIFY_MEASUREMENT_DAYS,
+    DEFAULT_SOUND_AFTER_MINUTES,
     DEFAULT_SOUND_LIGHT_BRIGHTNESS,
     DEFAULT_SOUND_MINUTES,
     DEFAULT_SOUND_VOLUME,
@@ -93,6 +96,7 @@ from .const import (
     SEX_MALE,
     SUBENTRY_TYPE_CHILD,
 )
+from .settings import UntilWake
 
 PERSON_DOMAIN = "person"
 
@@ -209,10 +213,22 @@ SOUND_SCHEMA = probatio.Schema(
         probatio.Optional(CONF_SOUND_MEDIA): MediaSelector(
             MediaSelectorConfig(accept=["audio/*"])
         ),
-        probatio.Required(CONF_SOUND_AUTOMATIC, default=False): BooleanSelector(),
+        probatio.Required(CONF_SOUND_AUTOMATIC, default=True): BooleanSelector(),
         probatio.Required(
             CONF_SOUND_MINUTES, default=DEFAULT_SOUND_MINUTES
         ): _minutes_selector(1, 1440),
+        probatio.Required(
+            CONF_SOUND_AFTER_MINUTES, default=DEFAULT_SOUND_AFTER_MINUTES
+        ): _minutes_selector(0, 1440),
+        probatio.Required(
+            CONF_SOUND_UNTIL_WAKE, default=UntilWake.NEVER.value
+        ): SelectSelector(
+            SelectSelectorConfig(
+                options=[option.value for option in UntilWake],
+                mode=SelectSelectorMode.DROPDOWN,
+                translation_key=CONF_SOUND_UNTIL_WAKE,
+            )
+        ),
         probatio.Required(CONF_SOUND_FADE_MINUTES, default=0): _minutes_selector(0, 60),
         probatio.Required(
             CONF_SOUND_VOLUME, default=DEFAULT_SOUND_VOLUME
@@ -237,6 +253,7 @@ WHOLE_NUMBERS = (
     CONF_INTERRUPTION_MINUTES,
     CONF_NOTIFY_LEAD_MINUTES,
     CONF_NOTIFY_MEASUREMENT_DAYS,
+    CONF_SOUND_AFTER_MINUTES,
     CONF_SOUND_FADE_MINUTES,
     CONF_SOUND_LIGHT_BRIGHTNESS,
     CONF_SOUND_MINUTES,
@@ -423,6 +440,11 @@ class ChildSubentryFlow(ConfigSubentryFlow):
                 return self._async_save()
         elif self.source == SOURCE_RECONFIGURE:
             user_input = dict(self._get_reconfigure_subentry().data)
+            if CONF_SOUND_MINUTES in user_input:
+                # Before version 1.8, there was only the timer
+                user_input.setdefault(
+                    CONF_SOUND_AFTER_MINUTES, user_input[CONF_SOUND_MINUTES]
+                )
             for key in (CONF_SOUND_PLAYER, CONF_SOUND_LIGHT):
                 # Stays empty if the entity was deleted
                 references = [user_input.pop(key)] if key in user_input else []

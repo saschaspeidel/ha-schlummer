@@ -1,12 +1,15 @@
 {
   "entity": {
     "binary_sensor": {
-      "asleep": { "default": "mdi:emoticon-happy-outline", "state": { "on": "mdi:sleep" } }
+      "asleep": { "default": "mdi:emoticon-happy-outline", "state": { "on": "mdi:sleep" } },
+      "settling": { "default": "mdi:bed-empty", "state": { "on": "mdi:bed-clock" } }
     },
     "button": {
+      "cancel_settling": { "default": "mdi:close-circle-outline" },
       "fell_asleep": { "default": "mdi:sleep" },
       "got_up": { "default": "mdi:weather-sunny" },
-      "interruption": { "default": "mdi:bell-sleep-outline" }
+      "interruption": { "default": "mdi:bell-sleep-outline" },
+      "lay_down": { "default": "mdi:bed-outline" }
     },
     "sensor": {
       "bedtime": { "default": "mdi:weather-night" },
@@ -16,6 +19,7 @@
       "last_night_awake": { "default": "mdi:eye-outline" },
       "last_night_interruptions": { "default": "mdi:bell-sleep-outline" },
       "last_night_sleep": { "default": "mdi:weather-night" },
+      "last_settling": { "default": "mdi:timer-sand" },
       "next_sleep": { "default": "mdi:bed-clock" },
       "since": { "default": "mdi:clock-outline" },
       "state": {
@@ -32,12 +36,14 @@
   },
   "services": {
     "add_interruption": { "service": "mdi:bell-sleep-outline" },
+    "cancel_settling": { "service": "mdi:close-circle-outline" },
     "create_measurement": { "service": "mdi:scale" },
     "create_sleep": { "service": "mdi:playlist-plus" },
     "delete_measurement": { "service": "mdi:delete-outline" },
     "delete_sleep": { "service": "mdi:delete-outline" },
     "end_sleep": { "service": "mdi:weather-sunny" },
     "export_csv": { "service": "mdi:file-export-outline" },
+    "lay_down": { "service": "mdi:bed-outline" },
     "start_sleep": { "service": "mdi:sleep" },
     "start_sound": { "service": "mdi:music-note" },
     "stop_sound": { "service": "mdi:music-note-off" },

@@ -119,6 +119,10 @@ async def test_export_and_import_are_the_same(
     await manager.async_update_phase(
         None, manager.records.sleeps[1].phase_id, location=SleepLocation.CAR
     )
+    phase = manager.records.sleeps[0]
+    await manager.async_update_phase(
+        None, phase.phase_id, laid_down=phase.start - timedelta(minutes=20)
+    )
     first = manager.settings.birth_date
     last = manager.overview.today.day
     text = await async_export(hass, manager, first, last)
@@ -130,6 +134,7 @@ async def test_export_and_import_are_the_same(
     assert (result.sleeps, result.measurements) == (2, 1)
     await other.async_change_records(lambda _: (copied, None))
     assert await async_export(hass, other, first, last) == text
+    assert other.overview.last_settling == timedelta(minutes=20)
 
     german = "record;start;height_cm\nmeasurement;2026-10-01;70,5\n"
     [(line, item)] = parse(german, manager, None).measurements

@@ -60,6 +60,7 @@ def test_phase_round_trip() -> None:
                 duration=timedelta(minutes=5),
             ),
         ),
+        laid_down=START - timedelta(minutes=12),
         note="Note",
         location=SleepLocation.BED,
         caregiver_id="c1",
@@ -149,12 +150,14 @@ async def test_migration_runs_every_step(
 async def test_migration_from_version_1(
     hass: HomeAssistant, hass_storage: dict[str, Any]
 ) -> None:
-    """Records from before weight and height still load."""
+    """Records from before weight, height and laying down still load."""
+    phase = make_phase().as_dict()
+    del phase["laid_down"]
     hass_storage["schlummer.child.child-a"] = {
         "version": 1,
         "minor_version": 1,
         "key": "schlummer.child.child-a",
-        "data": {"sleeps": [make_phase().as_dict()]},
+        "data": {"sleeps": [phase]},
     }
     store = ChildStore(hass, "child-a")
     await store.async_load()

@@ -1,10 +1,10 @@
-"""Binary sensor that tells if a child is asleep."""
+"""Binary sensors that tell if a child is asleep, or being put to bed."""
 
 # Author: Sascha Speidel
 # Created: 2026-12-28
 # SPDX-License-Identifier: GPL-3.0-only
 
-from typing import Final, override
+from typing import Any, Final, override
 
 from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
@@ -19,6 +19,9 @@ from .entity import SchlummerEntity
 PARALLEL_UPDATES: Final = 0
 
 ASLEEP: Final = BinarySensorEntityDescription(key="asleep", translation_key="asleep")
+SETTLING: Final = BinarySensorEntityDescription(
+    key="settling", translation_key="settling"
+)
 
 
 async def async_setup_entry(
@@ -26,10 +29,11 @@ async def async_setup_entry(
     entry: SchlummerConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Add the binary sensor of every child."""
+    """Add the binary sensors of every child."""
     for child_id, manager in entry.runtime_data.children.items():
         async_add_entities(
-            [SchlummerAsleep(manager, ASLEEP)], config_subentry_id=child_id
+            [SchlummerAsleep(manager, ASLEEP), SchlummerSettling(manager, SETTLING)],
+            config_subentry_id=child_id,
         )
 
 
@@ -41,3 +45,20 @@ class SchlummerAsleep(SchlummerEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         """Return if a sleep phase is running."""
         return self._manager.overview.current is not None
+
+
+class SchlummerSettling(SchlummerEntity, BinarySensorEntity):
+    """On while somebody puts the child to bed. The child still counts as awake."""
+
+    @property
+    @override
+    def is_on(self) -> bool:
+        """Return if somebody puts the child to bed."""
+        return self._manager.overview.settling is not None
+
+    @property
+    @override
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return since when."""
+        settling = self._manager.overview.settling
+        return {"since": settling.since} if settling else None

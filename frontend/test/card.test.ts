@@ -227,10 +227,100 @@ describe("recording", () => {
   });
 });
 
-describe("sound", () => {
-  const showSound = async (endsAt: string | null, error: string | null = null): Promise<void> => {
+describe("putting to bed", () => {
+  const settling = (changes = {}) => ({
+    since: "2026-12-02T11:48:00+00:00",
+    caregiver_id: null,
+    is_decided: false,
+    ...changes,
+  });
+  const calls = () => mock.callService.mock.calls.map((call) => call.slice(1, 3));
+
+  it("begins with one tap, but can be skipped", async () => {
+    await show({}, "de");
+    mock.send(makeView());
+    await settle();
+    expect(text()).not.toContain("Klappt nicht");
+    button("Eingeschlafen").click();
+    await settle();
+    button("Oma").click();
+    await settle();
+    button("Hinlegen").click();
+    expect(calls()).toEqual([
+      ["start_sleep", { device_id: "d1" }],
+      ["lay_down", { device_id: "d1", caregiver: "c2" }],
+    ]);
+  });
+
+  it("shows how long it takes, without a player and without a suggestion", async () => {
+    await show({}, "de");
+    const suggestion = {
+      type: "nap" as const,
+      earliest: "2026-12-02T11:20:00+00:00",
+      suggested: "2026-12-02T11:35:00+00:00",
+      latest: "2026-12-02T12:00:00+00:00",
+      bedtime: null,
+      basis: "habits" as const,
+    };
+    mock.send(makeView({ settling: settling(), suggestion }));
+    await settle();
+    expect(text()).toContain("Schläft ein 12 min");
+    expect(text()).toContain("seit 12:48 · wach seit 11:30");
+    expect(text()).not.toMatch(/Hinlegen|Nächster Schlaf/);
+    button("Klappt nicht").click();
+    await settle();
+    button("Eingeschlafen").click();
+    expect(calls()).toEqual([
+      ["cancel_settling", { device_id: "d1" }],
+      ["start_sleep", { device_id: "d1" }],
+    ]);
+  });
+
+  it("changes the caregiver for everybody", async () => {
     await show();
-    mock.send(makeView({ sound: { ends_at: endsAt, minutes: 45, error } }));
+    mock.send(makeView({ settling: settling() }));
+    await settle();
+    expect(button("Mama").getAttribute("aria-pressed")).toBe("true");
+    button("Oma").click();
+    await settle();
+    expect(calls()).toEqual([["lay_down", { device_id: "d1", caregiver: "c2" }]]);
+    mock.send(makeView({ settling: settling({ caregiver_id: "c2", is_decided: true }) }));
+    await settle();
+    expect(button("Oma").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("tells in the history how long it took, and can be corrected", async () => {
+    await show();
+    mock.send(makeView({ sleeps: [makePhase({ laid_down: "2026-12-02T08:45:20+00:00" })] }));
+    await settle();
+    button("1 nap").click();
+    await settle();
+    expect(text()).toContain("asleep after 15 min");
+    button("Edit: Nap").click();
+    await settle();
+    const dialog = card.shadowRoot?.querySelector("schlummer-sleep-dialog")?.shadowRoot;
+    const input = dialog?.querySelector<HTMLInputElement>("[name=laid-down]");
+    if (!dialog || !input) throw new Error("No field");
+    expect(input.value).toBe("2026-12-02T09:45");
+    input.value = "";
+    input.dispatchEvent(new Event("change"));
+    await settle();
+    button("Save", dialog).click();
+    await settle();
+    expect(calls()).toEqual([
+      ["update_sleep", { device_id: "d1", sleep_id: "p1", revision: 1, laid_down: null }],
+    ]);
+  });
+});
+
+describe("sound", () => {
+  const showSound = async (
+    endsAt: string | null,
+    error: string | null = null,
+    untilWake = false,
+  ): Promise<void> => {
+    await show();
+    mock.send(makeView({ sound: { ends_at: endsAt, until_wake: untilWake, minutes: 45, error } }));
     await settle();
   };
 
@@ -254,6 +344,12 @@ describe("sound", () => {
       ["start_sound", { device_id: "d1", duration: 60 }],
       ["stop_sound", { device_id: "d1" }],
     ]);
+  });
+
+  it("tells if it lasts until the child gets up", async () => {
+    await showSound("2026-12-03T04:00:00+00:00", null, true);
+    expect(text()).toContain("Until getting up");
+    expect(text()).not.toContain("left");
   });
 
   it("tells if the player did not stop", async () => {
@@ -651,7 +747,7 @@ describe("dashboard", () => {
     bedtime: null,
     basis: "habits" as const,
   };
-  const sound = { minutes: 45, ends_at: null, error: null };
+  const sound = { minutes: 45, ends_at: null, until_wake: false, error: null };
 
   it("offers a card for the entities of a child", async () => {
     await show();

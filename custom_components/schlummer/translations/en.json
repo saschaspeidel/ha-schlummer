@@ -110,8 +110,10 @@
           "data": {
             "sound_player": "Media player",
             "sound_media": "Sound",
-            "sound_automatic": "Start automatically with \"Fell asleep\"",
-            "sound_minutes": "Timer",
+            "sound_automatic": "Start automatically",
+            "sound_minutes": "Longest duration",
+            "sound_after_minutes": "Go on after falling asleep",
+            "sound_until_wake": "Go on until getting up",
             "sound_fade_minutes": "Fade out",
             "sound_volume": "Volume during the day",
             "sound_volume_night": "Volume at night",
@@ -121,9 +123,11 @@
           },
           "data_description": {
             "sound_player": "Home Assistant must be able to set the volume of the player.",
-            "sound_media": "An audio file from the media of Home Assistant. If the player cannot repeat, it should be as long as the timer.",
-            "sound_automatic": "Otherwise, start the sound in the card or with the action \"start_sound\".",
-            "sound_minutes": "Afterwards the sound stops, and the previous volume is restored.",
+            "sound_media": "An audio file from the media of Home Assistant. If the player cannot repeat, the sound ends with the file.",
+            "sound_automatic": "Starts the sound with \"Lay down\", or with \"Fell asleep\" if you skip \"Lay down\". Otherwise, start it in the card or with the action \"start_sound\".",
+            "sound_minutes": "The sound plays for this long at most if nobody taps \"Fell asleep\" or \"Did not work\". Afterwards, the previous volume is restored.",
+            "sound_after_minutes": "From \"Fell asleep\" on. 0 stops the sound right away. A timer that you choose in the card has priority.",
+            "sound_until_wake": "Instead of the time after falling asleep. The sound ends with \"Got up\", after 16 hours at the latest.",
             "sound_fade_minutes": "The sound gets quieter this long before the end. 0 turns the fading off.",
             "sound_volume": "Used when the sound starts outside of the night.",
             "sound_volume_night": "Used when the sound starts in the night of the child.",
@@ -191,6 +195,13 @@
         "car": "Car",
         "carrier": "Carrier",
         "other": "Other"
+      }
+    },
+    "sound_until_wake": {
+      "options": {
+        "never": "Never",
+        "night": "Only for night sleep",
+        "always": "For every sleep"
       }
     }
   },
@@ -281,6 +292,12 @@
     },
     "import_note_too_long": {
       "message": "The note is longer than 1000 characters."
+    },
+    "already_asleep": {
+      "message": "The child is already asleep."
+    },
+    "laid_down_implausible": {
+      "message": "Laying down must be before the start of the sleep, by 12 hours at most."
     }
   },
   "entity": {
@@ -291,9 +308,27 @@
           "off": "No",
           "on": "Yes"
         }
+      },
+      "settling": {
+        "name": "Settling",
+        "state": {
+          "off": "No",
+          "on": "Yes"
+        },
+        "state_attributes": {
+          "since": {
+            "name": "Since"
+          }
+        }
       }
     },
     "button": {
+      "lay_down": {
+        "name": "Lay down"
+      },
+      "cancel_settling": {
+        "name": "Did not work"
+      },
       "fell_asleep": {
         "name": "Fell asleep"
       },
@@ -377,6 +412,9 @@
       "last_night_interruptions": {
         "name": "Interruptions last night"
       },
+      "last_settling": {
+        "name": "Last time to fall asleep"
+      },
       "last_caregiver": {
         "name": "Last put to bed by"
       },
@@ -415,6 +453,30 @@
     }
   },
   "services": {
+    "lay_down": {
+      "name": "Lay down",
+      "description": "Begins to put the child to bed and, if set up, starts the sound. The child still counts as awake.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        },
+        "caregiver": {
+          "name": "Caregiver",
+          "description": "Name of the person who puts the child to bed. Leave it out to choose the person linked to the user."
+        }
+      }
+    },
+    "cancel_settling": {
+      "name": "Did not work",
+      "description": "Stops putting the child to bed, and the sound. No sleep is recorded. Nothing happens if nobody is putting the child to bed.",
+      "fields": {
+        "device_id": {
+          "name": "Child",
+          "description": "The child, as a device."
+        }
+      }
+    },
     "start_sleep": {
       "name": "Start sleep",
       "description": "Records that the child fell asleep now. Nothing happens if it is already asleep.",
@@ -425,7 +487,7 @@
         },
         "caregiver": {
           "name": "Caregiver",
-          "description": "Name of the person who put the child to bed. Leave it out to choose the person linked to the user."
+          "description": "Name of the person who put the child to bed. Without it, the one from laying down applies, or else the person linked to the user."
         }
       }
     },
@@ -487,6 +549,10 @@
           "name": "End",
           "description": "When the child got up. Without an end, the sleep is still running."
         },
+        "laid_down": {
+          "name": "Laid down",
+          "description": "When somebody began to put the child to bed. It tells how long it took to fall asleep. An empty text clears the field."
+        },
         "interruptions": {
           "name": "Interruptions",
           "description": "List of interruptions, each with a time and a duration in minutes. It replaces the existing list."
@@ -532,6 +598,10 @@
         "end": {
           "name": "End",
           "description": "When the child got up. Without an end, the sleep is still running."
+        },
+        "laid_down": {
+          "name": "Laid down",
+          "description": "When somebody began to put the child to bed. It tells how long it took to fall asleep. An empty text clears the field."
         },
         "interruptions": {
           "name": "Interruptions",

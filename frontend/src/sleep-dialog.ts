@@ -38,6 +38,7 @@ export class SleepDialog extends EntryDialog<SleepPhase> {
       type: "",
       start: this.clock.local(now - HOUR * 1000),
       end: this.clock.local(now),
+      laidDown: "",
       interruptions: [],
       location: DEFAULT_LOCATION,
       caregiver: caregiver ?? "",
@@ -136,6 +137,17 @@ export class SleepDialog extends EntryDialog<SleepPhase> {
           @change=${(event: Event) => this.set({ end: valueOf(event) })}
         />
         <small id="end-help" class="secondary">${t("endHelp")}</small>
+      </label>
+      <label>
+        ${t("laidDown")}
+        <input
+          type="datetime-local"
+          name="laid-down"
+          aria-describedby="laid-down-help"
+          .value=${draft.laidDown}
+          @change=${(event: Event) => this.set({ laidDown: valueOf(event) })}
+        />
+        <small id="laid-down-help" class="secondary">${t("laidDownHelp")}</small>
       </label>
       <fieldset>
         <legend>${t("interruptions")}</legend>

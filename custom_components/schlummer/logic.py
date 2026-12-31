@@ -291,6 +291,10 @@ def last_completed_night(
 # --- Validation ---------------------------------------------------------------
 
 
+# Longer than any attempt to put a child to bed. A larger value is a wrong date.
+LONGEST_SETTLING: Final = timedelta(hours=12)
+
+
 def validate(phase: SleepPhase, others: Iterable[SleepPhase], now: datetime) -> None:
     """Raise a SleepError if a phase is impossible or collides with another."""
     latest = now + CLOCK_TOLERANCE
@@ -298,6 +302,10 @@ def validate(phase: SleepPhase, others: Iterable[SleepPhase], now: datetime) -> 
         raise SleepError("time_in_future")
     if phase.end is not None and phase.end <= phase.start:
         raise SleepError("end_before_start")
+    if phase.laid_down is not None and not (
+        ZERO <= phase.start - phase.laid_down <= LONGEST_SETTLING
+    ):
+        raise SleepError("laid_down_implausible")
     for item in phase.interruptions:
         if item.duration <= ZERO:
             raise SleepError("interruption_without_duration")

@@ -38,6 +38,7 @@ ATTR_HEIGHT: Final = "height"
 ATTR_ID: Final = "id"
 ATTR_INTERRUPTION_ID: Final = "interruption_id"
 ATTR_INTERRUPTIONS: Final = "interruptions"
+ATTR_LAID_DOWN: Final = "laid_down"
 ATTR_LAST: Final = "last"
 ATTR_LOCATION: Final = "location"
 ATTR_MEASUREMENT_ID: Final = "measurement_id"
@@ -84,6 +85,7 @@ _INTERRUPTION: Final = probatio.Schema(
 
 _DETAILS: Final = {
     probatio.Optional(ATTR_END): _empty_to_none(_point_in_time),
+    probatio.Optional(ATTR_LAID_DOWN): _empty_to_none(_point_in_time),
     probatio.Optional(ATTR_TYPE): probatio.Coerce(SleepType),
     probatio.Optional(ATTR_INTERRUPTIONS): [_INTERRUPTION],
     probatio.Optional(ATTR_NOTE): _empty_to_none(
@@ -117,6 +119,8 @@ def _changes(data: dict[str, Any]) -> PhaseChanges:
         changes["start"] = data[ATTR_START]
     if ATTR_END in data:
         changes["end"] = data[ATTR_END]
+    if ATTR_LAID_DOWN in data:
+        changes["laid_down"] = data[ATTR_LAID_DOWN]
     if ATTR_TYPE in data:
         changes["sleep_type"] = data[ATTR_TYPE]
     if ATTR_NOTE in data:
@@ -211,6 +215,16 @@ async def _delete_measurement(manager: ChildManager, call: ServiceCall) -> Measu
     )
 
 
+async def _lay_down(manager: ChildManager, call: ServiceCall) -> None:
+    await manager.async_lay_down(
+        call.context.user_id, call.data.get(ATTR_CAREGIVER, UNSET)
+    )
+
+
+async def _cancel_settling(manager: ChildManager, _call: ServiceCall) -> None:
+    await manager.async_cancel_settling()
+
+
 async def _start_sound(manager: ChildManager, call: ServiceCall) -> None:
     await manager.sound.async_start(call.data.get(ATTR_DURATION))
 
@@ -222,7 +236,8 @@ async def _stop_sound(manager: ChildManager, _call: ServiceCall) -> None:
 type _Handler = Callable[
     [ChildManager, ServiceCall], Awaitable[SleepPhase | Measurement]
 ]
-type _SoundHandler = Callable[[ChildManager, ServiceCall], Awaitable[None]]
+# Changes no record, so there is nothing to respond
+type _SilentHandler = Callable[[ChildManager, ServiceCall], Awaitable[None]]
 
 # Name -> handler and fields besides the device
 ACTIONS: Final[dict[str, tuple[_Handler, dict[Any, Any]]]] = {
@@ -256,7 +271,12 @@ ACTIONS: Final[dict[str, tuple[_Handler, dict[Any, Any]]]] = {
     "delete_measurement": (_delete_measurement, _EXISTING_MEASUREMENT),
 }
 
-SOUND_ACTIONS: Final[dict[str, tuple[_SoundHandler, dict[Any, Any]]]] = {
+SILENT_ACTIONS: Final[dict[str, tuple[_SilentHandler, dict[Any, Any]]]] = {
+    "lay_down": (
+        _lay_down,
+        {probatio.Optional(ATTR_CAREGIVER): _empty_to_none(cv.string)},
+    ),
+    "cancel_settling": (_cancel_settling, {}),
     "start_sound": (_start_sound, {probatio.Optional(ATTR_DURATION): _DURATION}),
     "stop_sound": (_stop_sound, {}),
 }
@@ -294,8 +314,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
             supports_response=SupportsResponse.OPTIONAL,
         )
 
-    def register_sound(
-        name: str, handler: _SoundHandler, fields: dict[Any, Any]
+    def register_silent(
+        name: str, handler: _SilentHandler, fields: dict[Any, Any]
     ) -> None:
         async def handle(call: ServiceCall) -> None:
             await handler(async_get_manager(hass, call.data[ATTR_DEVICE_ID]), call)
@@ -306,8 +326,8 @@ def async_setup_services(hass: HomeAssistant) -> None:
 
     for name, (handler, fields) in ACTIONS.items():
         register(name, handler, fields)
-    for name, (sound_handler, fields) in SOUND_ACTIONS.items():
-        register_sound(name, sound_handler, fields)
+    for name, (silent_handler, fields) in SILENT_ACTIONS.items():
+        register_silent(name, silent_handler, fields)
 
     async def export_csv(call: ServiceCall) -> ServiceResponse:
         """Return the export. What happens with it is up to the automation."""

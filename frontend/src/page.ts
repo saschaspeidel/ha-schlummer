@@ -278,7 +278,7 @@ export class SchlummerPage extends ChildSections {
           ${this.renderCaregivers(view)} ${view.sound ? this.renderSound(view.sound) : nothing}
         </ha-card>
         <ha-card>
-          ${suggestion ? this.renderSuggestion(suggestion, clock) : nothing}
+          ${suggestion && !view.settling ? this.renderSuggestion(suggestion, clock) : nothing}
           ${wakeUp ? this.renderWakeUp(wakeUp, clock) : nothing} ${this.renderToday(view)}
           ${this.renderPhases(view, todayOf(view), clock)}
           <div class="center">${this.renderAdd()}</div>

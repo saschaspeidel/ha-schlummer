@@ -1,2 +1,2 @@
 /*! Schlummer. Author: Sascha Speidel. License: GPL-3.0-only. Source: frontend/src */
-import"./chunk-5C3XTRRX.js";import"./chunk-24QUDMCO.js";
+import"./chunk-4OULIQVF.js";import"./chunk-CLL5QQ3D.js";

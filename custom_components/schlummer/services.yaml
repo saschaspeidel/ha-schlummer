@@ -2,7 +2,7 @@
 # Created: 2026-12-28
 # SPDX-License-Identifier: GPL-3.0-only
 
-start_sleep:
+lay_down:
   fields:
     device_id: &device
       required: true
@@ -13,6 +13,15 @@ start_sleep:
       example: Oma
       selector:
         text:
+
+cancel_settling:
+  fields:
+    device_id: *device
+
+start_sleep:
+  fields:
+    device_id: *device
+    caregiver: *caregiver
 
 add_interruption:
   fields:
@@ -44,6 +53,9 @@ create_sleep:
       selector:
         datetime:
     end: &end
+      selector:
+        datetime:
+    laid_down: &laid_down
       selector:
         datetime:
     type: &type
@@ -83,6 +95,7 @@ update_sleep:
       selector:
         datetime:
     end: *end
+    laid_down: *laid_down
     type: *type
     interruptions: *interruptions
     note: *note

@@ -6,13 +6,15 @@ Schlummer erfasst den Schlaf deiner Kinder in Home Assistant, empfiehlt den näc
 Schlafzeitpunkt und zeigt alles auf einer eigenen Seite und in einer Karte für deine
 Dashboards. Alle Daten bleiben bei dir zu Hause.
 
-- Ein Tippen für Einschlafen, Unterbrechung und Aufstehen, nachts mit einer Hand bedienbar
+- Ein Tippen für Hinlegen, Einschlafen, Unterbrechung und Aufstehen, nachts mit einer Hand
+  bedienbar
 - Mehrere Kinder und mehrere Bezugspersonen, live auf allen Geräten
 - Eine Seite in der Seitenleiste mit dem ganzen Verlauf, eine Karte für das Dashboard
 - Voraussichtliche Aufwachzeit, für Nickerchen und für die Nacht
 - Empfehlung für den nächsten Schlaf und die Bettzeit, gelernt aus den letzten 14 Tagen,
   anfangs abhängig vom Alter
-- Nachricht, bevor ein Kind müde wird, und Einschlafgeräusch mit Timer
+- Nachricht, bevor ein Kind müde wird, und Einschlafgeräusch ab dem
+  Hinlegen, auf Wunsch die ganze Nacht
 - Gewicht und Größe mit den Perzentilen der WHO, Export als CSV
 - Ein Binärsensor **Schläft** für eigene Automationen
 
@@ -90,15 +92,34 @@ Kind gibt es diese Einstellungen:
 | Feld | Bedeutung |
 | --- | --- |
 | Media Player | Der Player muss seine Lautstärke von Home Assistant einstellen lassen. |
-| Geräusch | Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, sollte sie so lang sein wie der Timer. |
-| Bei „Eingeschlafen“ automatisch starten | Sonst startest du das Geräusch in der Karte oder mit der Aktion „start_sound“. Standard: aus. |
-| Timer | Danach stoppt das Geräusch, und die vorherige Lautstärke kehrt zurück. Standard: 45 min. |
+| Geräusch | Eine Audiodatei aus den Medien von Home Assistant. Kann der Player nicht wiederholen, endet das Geräusch mit der Datei. |
+| Automatisch starten | Startet das Geräusch mit „Hinlegen“, oder mit „Eingeschlafen“, wenn du „Hinlegen“ überspringst. Sonst startest du es in der Karte oder mit der Aktion „start_sound“. Standard: an. |
+| Höchstdauer | So lange spielt das Geräusch höchstens, wenn niemand „Eingeschlafen“ oder „Klappt nicht“ tippt. Danach kehrt die vorherige Lautstärke zurück. Standard: 60 min. |
+| Nach dem Einschlafen weiterspielen | Ab „Eingeschlafen“. 0 stoppt das Geräusch sofort. Ein Timer, den du selbst in der Karte wählst, hat Vorrang. Standard: 10 min. |
+| Bis zum Aufstehen weiterspielen | Nie, nur beim Nachtschlaf oder bei jedem Schlaf. Gilt statt der Zeit nach dem Einschlafen. Das Geräusch endet mit „Aufgestanden“, spätestens nach 16 Stunden. Standard: nie. |
 | Ausblenden | So lange vor dem Ende wird das Geräusch leiser. 0 schaltet das Ausblenden aus. Standard: 0 min. |
 | Lautstärke am Tag | Gilt, wenn das Geräusch außerhalb der Nacht startet. Standard: 15 %. |
 | Lautstärke in der Nacht | Gilt, wenn das Geräusch in der Nacht des Kindes startet. Standard: 10 %. |
 | Maximallautstärke | Dreht jemand den Player während des Geräuschs lauter, stellt Schlummer ihn auf diesen Wert zurück. Standard: 30 %. |
 | Lampe in der Nacht dimmen | Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus. |
 | Helligkeit der Lampe | Auf diesen Wert wird die Lampe gedimmt. Standard: 10 %. |
+
+## Einschlafbegleitung
+
+Drei Schaltflächen begleiten das Einschlafen, in der Karte und auf der Seite. Einen Media
+Player brauchst du dafür nicht.
+
+1. **Hinlegen** beginnt die Einschlafbegleitung und, wenn eingerichtet, das
+   [Einschlafgeräusch](#einschlafgeräusch). Das Kind gilt weiter als wach, die Karte zeigt, wie
+   lange es schon dauert.
+2. **Eingeschlafen** beginnt den Schlaf. Schlummer merkt sich, wie lange das Einschlafen
+   gedauert hat, und zeigt es beim Eintrag. Das Geräusch spielt noch so lange, wie du es
+   eingestellt hast.
+3. **Klappt nicht** beendet die Begleitung und das Geräusch. Es wird kein Schlaf eingetragen.
+
+**Hinlegen** ist freiwillig: Du kannst jederzeit direkt **Eingeschlafen** tippen. Vergisst du
+den zweiten Tipp, endet die Begleitung nach drei Stunden ohne Eintrag. Wann das Kind hingelegt
+wurde, lässt sich bei jedem Eintrag nachtragen, ändern und löschen.
 
 ## Seite
 
@@ -120,7 +141,7 @@ Die Karte ist für dein Dashboard: Sie zeigt, ob das Kind wach ist oder schläft
 Schaltflächen und nennt den nächsten Schlaf oder das voraussichtliche Aufwachen. Ein Tippen
 auf den Namen öffnet die Seite des Kindes mit allem anderen.
 
-<img src="docs/card-de.png" alt="Die Karte mit Zustand, großer Schaltfläche und nächstem Schlaf" width="390">
+<img src="docs/card-de.png" alt="Die Karte mit Zustand, großen Schaltflächen und nächstem Schlaf" width="390">
 
 Die Karte kommt mit der Integration, bei den Dashboard-Ressourcen ist nichts einzutragen.
 Füge einem Dashboard die Karte **Schlummer** hinzu und wähle ein Kind aus. Pro Kind
@@ -165,10 +186,12 @@ Jedes Kind ist ein Gerät mit diesen Entitäten:
 
 - **Schläft**, ein Binärsensor für eigene Automationen. Er bleibt bei einer Unterbrechung
   an und geht aus, wenn das Kind aufsteht.
-- Schaltflächen für **Eingeschlafen**, **Unterbrechung** und **Aufgestanden**.
+- **Einschlafbegleitung**, ein Binärsensor. Er ist von „Hinlegen“ bis „Eingeschlafen“ oder
+  „Klappt nicht“ an, mit dem Beginn als Attribut. „Schläft“ bleibt so lange aus.
+- Schaltflächen für **Hinlegen**, **Klappt nicht**, **Eingeschlafen**, **Unterbrechung** und **Aufgestanden**.
 - Sensoren für den Zustand, wach oder schläft seit, den nächsten empfohlenen Schlaf, den
   voraussichtlichen Nachtschlaf, das voraussichtliche Aufwachen, solange das Kind schläft,
-  Wachzeit und Nickerchen von heute, die letzte Nacht und wer das Kind zuletzt ins Bett
+  Wachzeit und Nickerchen von heute, die letzte Nacht, die letzte Einschlafdauer und wer das Kind zuletzt ins Bett
   gebracht hat.
 - Der Sensor „Wachzeit heute“ ändert sich jede Minute. In neuen Installationen ist er
   deaktiviert, du kannst ihn in den Einstellungen der Entität aktivieren.
@@ -179,7 +202,8 @@ Jedes Kind ist ein Gerät mit diesen Entitäten:
 
 | Aktion | Zweck |
 | --- | --- |
-| `schlummer.start_sleep`, `add_interruption`, `undo_interruption`, `end_sleep` | Erfassen, was gerade passiert |
+| `schlummer.lay_down`, `cancel_settling` | Einschlafbegleitung beginnen oder ohne Schlaf beenden |
+| `start_sleep`, `add_interruption`, `undo_interruption`, `end_sleep` | Erfassen, was gerade passiert |
 | `create_sleep`, `update_sleep`, `delete_sleep` | Schlafphasen nachtragen, ändern und löschen |
 | `create_measurement`, `update_measurement`, `delete_measurement` | Gewicht und Größe verwalten |
 | `start_sound`, `stop_sound` | Einschlafgeräusch steuern |
@@ -192,7 +216,8 @@ Die Aktionen für Schlaf und Messwerte geben auf Wunsch den Eintrag als Antwort 
 | Feld | Gilt für | Bedeutung |
 | --- | --- | --- |
 | `device_id` | alle | Pflichtfeld. Das Kind als Gerät. |
-| `caregiver` | `start_sleep` | Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt. |
+| `caregiver` | `lay_down` | Name der Person, die das Kind ins Bett bringt. Ohne Angabe wird die mit dem Benutzer verknüpfte Person gewählt. |
+| `caregiver` | `start_sleep` | Name der Person, die das Kind ins Bett gebracht hat. Ohne Angabe gilt die Person vom Hinlegen, sonst die mit dem Benutzer verknüpfte. |
 | `caregiver` | `create_sleep`, `update_sleep` | Name der Person, die das Kind ins Bett gebracht hat. Ein leerer Text leert das Feld. |
 | `duration` | `add_interruption` | Dauer in Minuten. Ohne Angabe gilt die Standarddauer des Kindes. |
 | `duration` | `start_sound` | Zeit bis zum Stopp in Minuten. Ohne Angabe gilt die Einstellung des Kindes. |
@@ -202,6 +227,7 @@ Die Aktionen für Schlaf und Messwerte geben auf Wunsch den Eintrag als Antwort 
 | `type` | `create_sleep` | Ohne Angabe ergibt er sich aus dem Beginn und der Nacht des Kindes. |
 | `type` | `update_sleep` | Nickerchen oder Nachtschlaf. |
 | `end` | `create_sleep`, `update_sleep` | Wann das Kind aufgestanden ist. Ohne Ende läuft der Schlaf noch. |
+| `laid_down` | `create_sleep`, `update_sleep` | Wann die Einschlafbegleitung begonnen hat. Daraus ergibt sich die Einschlafdauer. Ein leerer Text leert das Feld. |
 | `interruptions` | `create_sleep`, `update_sleep` | Liste der Unterbrechungen, jeweils mit Zeitpunkt und Dauer in Minuten. Sie ersetzt die vorhandene Liste. |
 | `note` | `create_sleep`, `update_sleep` | Beliebiger Text mit bis zu 1000 Zeichen. |
 | `location` | `create_sleep` | Wo das Kind geschlafen hat. Ohne Angabe im Bett. |
@@ -296,11 +322,11 @@ ein. Passe die IDs an, die Datei verwendet die englischen.
 
 Schlummer kann mehreren Empfängern vor dem empfohlenen Schlaf Bescheid geben. Pro
 Empfehlung kommt höchstens eine Nachricht. In der Companion App hat sie eine Schaltfläche
-**Eingeschlafen** und verschwindet, sobald das Kind schläft. In der Ruhezeit kommt nichts.
+**Eingeschlafen** und verschwindet, sobald du das Kind hinlegst oder es schläft. In der Ruhezeit kommt nichts.
 Gilt die Empfehlung danach noch, folgt die Nachricht.
 
 Gleichzeitig wird das Ereignis `schlummer_tired` ausgelöst, auch ohne Empfänger und in der
-Ruhezeit. Es enthält `device_id`, `name`, `type` (`nap` oder `night`), `earliest`,
+Ruhezeit, aber nicht während der Einschlafbegleitung. Es enthält `device_id`, `name`, `type` (`nap` oder `night`), `earliest`,
 `suggested` und `latest`.
 
 ### Erinnerung an Gewicht und Größe
@@ -316,14 +342,18 @@ nach derselben Zeit wieder. Ohne eine erste Messung gibt es keine Erinnerung.
 Wähle in den Einstellungen des Kindes einen Media Player und eine Audiodatei aus den
 Medien von Home Assistant. Geräusche werden nicht mitgeliefert.
 
-- Das Geräusch startet aus der Karte, mit der Aktion `start_sound` oder automatisch, wenn
-  das Kind einschläft. Der Timer stoppt es, auch nach einem Neustart von Home Assistant.
+- Das Geräusch startet automatisch mit **Hinlegen**, aus der Karte oder mit der Aktion
+  `start_sound`. Überspringst du **Hinlegen**, startet es mit **Eingeschlafen**.
+- Nach **Eingeschlafen** spielt es noch so lange, wie du es eingestellt hast, oder bis zum
+  Aufstehen. **Klappt nicht** stoppt es sofort. Tippt niemand, stoppt es nach der Höchstdauer.
+  Das alles gilt auch nach einem Neustart von Home Assistant.
+- Ist das Geräusch beim Einschlafen schon zu Ende, startet es nicht noch einmal.
 - Schlummer stellt die Lautstärke ein, bevor etwas abgespielt wird, und nie über das
   Maximum. Dreht jemand den Player während des Geräuschs lauter, wird er zurückgestellt.
   Ein Player, dessen Lautstärke sich nicht einstellen lässt, wird nicht verwendet.
 - Danach kehrt die vorherige Lautstärke zurück, aber erst, wenn der Player wirklich steht.
-- Kann der Player wiederholen, wird die Datei wiederholt. Sonst nimm eine Datei, die so
-  lang ist wie der Timer.
+- Kann der Player wiederholen, wird die Datei wiederholt. Sonst endet das Geräusch
+  mit der Datei, nimm dann eine lange.
 - Nachts gilt eine geringere Lautstärke, und eine eingeschaltete Lampe lässt sich dimmen.
   Eine ausgeschaltete Lampe bleibt aus.
 - Stoppt der Player nicht, melden das die Karte und die Aktion. Schlummer versucht es jede
@@ -372,6 +402,7 @@ nutze deren Importfunktion und wähle das Komma aus.
 | `caregiver`, `note` | Freier Text. Ein Apostroph vor `=`, `+`, `-` oder `@` verhindert, dass eine Tabellenkalkulation ihn als Formel ausführt |
 | `weight_kg`, `height_cm` | Messwerte mit Dezimalpunkt |
 | `weight_percentile`, `height_percentile` | Berechnet, leer ohne Geschlecht oder nach fünf Jahren |
+| `laid_down` | Wann das Kind hingelegt wurde, leer ohne Angabe |
 
 Die Karte bietet die Datei als Download an. Der Link gilt nur für den angemeldeten Benutzer
 und läuft nach 30 Sekunden ab. Schlummer speichert nie einen Export auf dem Server.
