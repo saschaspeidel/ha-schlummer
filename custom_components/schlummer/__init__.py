@@ -21,7 +21,12 @@ from homeassistant.helpers.typing import ConfigType
 from .const import DOMAIN, ISSUE_REMOVED_CHILD, SUBENTRY_TYPE_CHILD
 from .csv_import import ImportView
 from .export import ExportView
-from .frontend import async_load_card, async_serve_files
+from .frontend import (
+    async_hide_page,
+    async_load_card,
+    async_serve_files,
+    async_show_page,
+)
 from .growth import async_get_growth_reference
 from .manager import ChildManager
 from .notifications import MeasurementNotifier, TiredNotifier
@@ -66,6 +71,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) ->
             translation_domain=DOMAIN, translation_key="records_too_new"
         ) from err
     entry.async_on_unload(async_load_card(hass))
+    await async_show_page(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_change))
     return True
@@ -119,6 +125,8 @@ async def _async_setup_children(
 
 async def async_unload_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -> bool:
     """Unload the config entry. Every change is on disk already."""
+    if entry.disabled_by is not None:
+        async_hide_page(hass)
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
@@ -128,6 +136,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: SchlummerConfigEntry) -
     The records stay on disk on purpose. Setting up the integration again offers
     to restore or to delete them.
     """
+    async_hide_page(hass)
     await (await async_get_runtime(hass)).async_remove()
     index = ChildIndex(hass)
     await index.async_load()

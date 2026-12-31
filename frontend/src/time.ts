@@ -94,6 +94,14 @@ export class Clock {
     return this.dateFormat.format(new Date(`${day}T00:00:00Z`));
   }
 
+  /** Returns a period like "20 – 26 Dec 2026", as short as the language allows. */
+  period(first: string, last: string): string {
+    return this.dateFormat.formatRange(
+      new Date(`${first}T00:00:00Z`),
+      new Date(`${last}T00:00:00Z`),
+    );
+  }
+
   /** Returns a number with the decimal separator of the language. */
   number(value: number, digits: number): string {
     return value.toLocaleString(this.language, { maximumFractionDigits: digits });
@@ -127,6 +135,11 @@ export function addDays(day: string, days: number): string {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
+}
+
+/** Returns the number of days from one day to another. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
 }
 
 /** Returns the share of the day that has passed, 0 to 1. */

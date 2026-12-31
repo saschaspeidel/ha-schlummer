@@ -364,10 +364,14 @@ export abstract class ChildSections extends ChildElement {
     `;
   }
 
-  protected renderDay(period: Period, day: DaySummary, clock: Clock) {
-    const { t, now } = this;
-    const isOpen = this.openDay === day.day;
-    const segments = segmentsOfDay(period.sleeps, day.day, clock, now);
+  /** The entries of the chosen day are shown below it, or next to the list. */
+  protected get showsDayAside(): boolean {
+    return false;
+  }
+
+  /** Returns the total sleep of a day in seconds, and all values as text. */
+  private summaryOf(day: DaySummary): { total: number; summary: string } {
+    const { t } = this;
     const total = (day.night?.net_sleep ?? 0) + day.nap_sleep;
     const summary =
       total > 0
@@ -377,6 +381,13 @@ export abstract class ChildSections extends ChildElement {
             naps: day.naps ? formatShort(day.nap_sleep) : "",
           }).trim()
         : t("noSleep");
+    return { total, summary };
+  }
+
+  private renderDay(period: Period, day: DaySummary, clock: Clock) {
+    const isOpen = this.openDay === day.day;
+    const segments = segmentsOfDay(period.sleeps, day.day, clock, this.now);
+    const { total, summary } = this.summaryOf(day);
     return html`
       <li>
         <button
@@ -392,18 +403,28 @@ export abstract class ChildSections extends ChildElement {
           <span class="total">${total > 0 ? formatShort(total) : "–"}</span>
         </button>
         ${
-          isOpen
-            ? html`
-                <div class="details">
-                  <p class="secondary">${summary}</p>
-                  <ul>
-                    ${segments.map(({ phase }) => this.renderPhase(phase, clock))}
-                  </ul>
-                </div>
-              `
+          isOpen && !this.showsDayAside
+            ? html`<div class="details">${this.renderDetails(period, day, clock)}</div>`
             : nothing
         }
       </li>
+    `;
+  }
+
+  /** The values and the entries of a day. */
+  protected renderDetails(period: Period, day: DaySummary, clock: Clock) {
+    return html`
+      <p class="secondary">${this.summaryOf(day).summary}</p>
+      ${this.renderPhases(period, day.day, clock)}
+    `;
+  }
+
+  protected renderPhases(period: Period, day: string, clock: Clock) {
+    const segments = segmentsOfDay(period.sleeps, day, clock, this.now);
+    return html`
+      <ul>
+        ${segments.map(({ phase }) => this.renderPhase(phase, clock))}
+      </ul>
     `;
   }
 

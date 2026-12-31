@@ -21,7 +21,7 @@ for (const file of await readdir(target)) {
 }
 
 await build({
-  entryPoints: { "schlummer-card": "src/card.ts" },
+  entryPoints: { "schlummer-card": "src/card.ts", "schlummer-page": "src/page.ts" },
   outdir: target,
   bundle: true,
   splitting: true,
