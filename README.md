@@ -469,7 +469,7 @@ ruff format --check . && ruff check . && mypy && pytest
 ```
 
 The card is written in TypeScript and needs Node.js 24. The build writes the finished
-file into the integration. It is part of the repository, so commit it as well.
+files into the integration. They are part of the repository, so commit them as well.
 
 ```shell
 cd frontend

@@ -113,8 +113,14 @@ export interface ImportResult {
   problems: { line: number; key: string }[];
 }
 
+/** Summaries of some days, and all sleep phases that belong to them. */
+export interface Period {
+  days: DaySummary[];
+  sleeps: SleepPhase[];
+}
+
 /** The live view, sent after every change and once a minute. */
-export interface LiveView {
+export interface LiveView extends Period {
   available: true;
   version: string;
   name: string;
@@ -133,8 +139,6 @@ export interface LiveView {
   /** False if the sex is not set. */
   percentiles: boolean;
   measurements: Measurement[];
-  days: DaySummary[];
-  sleeps: SleepPhase[];
 }
 
 export type ViewEvent = LiveView | { available: false };

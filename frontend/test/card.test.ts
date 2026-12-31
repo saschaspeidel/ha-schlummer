@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SchlummerCard } from "../src/card";
+import "../src/details";
 import type { SleepDialog } from "../src/sleep-dialog";
 import type { CardConfig, SleepPhase } from "../src/types";
 import { makeHass, makeMeasurement, makePhase, makeView } from "./helpers";

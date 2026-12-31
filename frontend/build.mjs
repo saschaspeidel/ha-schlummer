@@ -1,32 +1,41 @@
 /**
- * Bundles the card and all its dependencies into one file.
+ * Bundles the card and the page with all their dependencies.
  *
- * The result is committed, because the Marketplace installs the repository as it
- * is and never builds anything.
+ * What both need, and what is only needed now and then, ends up in files of its own.
+ * The result is committed, because the Marketplace installs the repository as it is
+ * and never builds anything.
  *
  * Author: Sascha Speidel
  * Created: 2026-12-28
  * SPDX-License-Identifier: GPL-3.0-only
  */
-import { copyFile, readFile } from "node:fs/promises";
+import { copyFile, readFile, readdir, rm } from "node:fs/promises";
 import { build } from "esbuild";
 
+const target = "../custom_components/schlummer/www";
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
 
+// The names of the shared files change with their content, so remove the old ones
+for (const file of await readdir(target)) {
+  if (file.endsWith(".js")) await rm(`${target}/${file}`);
+}
+
 await build({
-  entryPoints: ["src/card.ts"],
-  outfile: "../custom_components/schlummer/www/schlummer-card.js",
+  entryPoints: { "schlummer-card": "src/card.ts" },
+  outdir: target,
   bundle: true,
+  splitting: true,
+  chunkNames: "[name]-[hash]",
   format: "esm",
   target: "es2023",
   define: { CARD_VERSION: JSON.stringify(version) },
   minify: true,
-  // Keeps the license texts of the bundled libraries in the file
+  // Keeps the license texts of the bundled libraries in the files
   legalComments: "inline",
   banner: {
-    js: "/*! Schlummer card. Author: Sascha Speidel. License: GPL-3.0-only. Source: frontend/src */",
+    js: "/*! Schlummer. Author: Sascha Speidel. License: GPL-3.0-only. Source: frontend/src */",
   },
 });
 
 // Its license requires the full text next to every copy
-await copyFile("node_modules/lit/LICENSE", "../custom_components/schlummer/www/LICENSE-lit.txt");
+await copyFile("node_modules/lit/LICENSE", `${target}/LICENSE-lit.txt`);
