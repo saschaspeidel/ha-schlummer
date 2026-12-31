@@ -78,6 +78,7 @@ async def test_page_stays_during_a_reload(
     assert page.config is not None
     client = await hass_client_no_auth()
     url = page.config["_panel_custom"]["module_url"]
+    assert page.config["_panel_custom"]["handle_safe_area"] is True
     assert (await client.get(url)).status == 200
     # The address of a child belongs to the frontend
     response = await client.get("/schlummer/some-child/history")
