@@ -119,7 +119,11 @@ export abstract class ChildElement extends LitElement {
       if (this.isConnected) hass.connection.addEventListener("ready", this.subscribe);
       this.subscribe();
     }
+    this.hassChanged?.(hass);
   }
+
+  /** Called after every change of any entity. Only the page needs it. */
+  protected hassChanged?(hass: HomeAssistant): void;
 
   // --- Connection -------------------------------------------------------------
 

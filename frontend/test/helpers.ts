@@ -101,6 +101,12 @@ export function makeHass(language = "en") {
       "sensor.a": { platform: "schlummer", device_id: "d1" },
       "light.b": { platform: "hue", device_id: "d2" },
     },
+    devices: {
+      d1: { name: "Kind A", name_by_user: null },
+      d2: { name: "Lamp", name_by_user: null },
+      d3: { name: "Child 3", name_by_user: "Kind B" },
+    },
+    user: { is_admin: true },
     localize: (key: string) => `[${key}]`,
     loadBackendTranslation: () => Promise.resolve(),
     callService,

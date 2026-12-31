@@ -3,10 +3,12 @@
 [Deutsch](README.de.md)
 
 Schlummer records the sleep of your children in Home Assistant, suggests when the next
-sleep is due and shows everything in one card. All data stays at home.
+sleep is due and shows everything on a page of its own and in a card for your dashboards.
+All data stays at home.
 
 - One tap for falling asleep, an interruption and getting up, made for one hand at night
 - Several children and several caregivers, live on every device
+- A page in the sidebar with the whole history, a card for the dashboard
 - Expected time to wake up, for naps and for the night
 - Suggested next sleep and bedtime, learned from the last 14 days, or based on the age at first
 - Message before a child gets tired, sound to fall asleep with a timer
@@ -39,7 +41,7 @@ folder `custom_components` of your configuration and restart Home Assistant.
    Schlummer.
 2. Enter the name and the date of birth of your first child. Everything else is optional
    or has a default that you can change at any time.
-3. Add the [card](#card) to a dashboard.
+3. Open [Schlummer](#page) in the sidebar, or add the [card](#card) to a dashboard.
 
 You can add, edit and remove children on the page of the integration. These settings
 exist per child:
@@ -95,6 +97,22 @@ exist per child:
 | Maximum volume | If somebody turns up the player during the sound, Schlummer sets it back to this value. Default: 30 %. |
 | Light to dim at night | Optional. Dimmed when the sound starts at night. A light that is off stays off. |
 | Brightness of the light | The light is dimmed to this value. Default: 10 %. |
+
+## Page
+
+**Schlummer** in the sidebar shows all children. Switch between them at the top.
+
+- **Today** has the large buttons, the next sleep or the expected wake-up, and all entries of
+  today.
+- **History** goes back week by week, or to any day. Select a day to see, edit or delete its
+  entries.
+- **Growth** shows weight and height with the percentiles of the WHO.
+- The menu at the top right has the import and the export as CSV, and the settings.
+
+Every child has an address of its own, so you can bookmark it. To hide the page, edit the
+sidebar in your user profile.
+
+<img src="docs/page.png" alt="The page with the history of a week and the entries of a day" width="720">
 
 ## Card
 
@@ -345,7 +363,7 @@ user and expires after 30 seconds. Schlummer never stores an export on the serve
 
 ### Import
 
-The card reads the same format. Select **Import CSV**, choose a file and check the preview,
+The page and the card read the same format. Select **Import CSV**, choose a file and check the preview,
 which shows what will be added and which lines have problems. Nothing is saved before you
 confirm.
 
@@ -414,7 +432,8 @@ They were compared with the ranges of the
 | Problem | Solution |
 | --- | --- |
 | The card says "Configuration error" | Reload the page. This happens if the page was opened while Home Assistant was still starting. In the companion app, close the app completely or clear the frontend cache in its debugging settings. |
-| The card says that it is outdated | Select **Reload**. The browser still has the card of the previous version. |
+| The card or the page says that it is outdated | Select **Reload**. The browser still has the previous version. |
+| Schlummer is missing in the sidebar | It appears after a restart of Home Assistant and a reload of the page. It could also be hidden in your user profile. |
 | The card says that Schlummer is not running | Check **Settings > Devices & services > Schlummer**. An error there tells the reason. If the child was removed, select another one in the settings of the card. |
 | No caregiver is preselected | Link the person to the user in **Settings > People**, and select this person for a caregiver of the child. |
 | No next sleep is shown | There is none while the child is asleep and before the first recorded sleep. |

@@ -180,6 +180,8 @@ export interface HomeAssistant {
   config: { time_zone: string };
   themes: { darkMode: boolean };
   entities: Record<string, { platform?: string; device_id?: string } | undefined>;
+  devices: Record<string, { name?: string | null; name_by_user?: string | null } | undefined>;
+  user?: { is_admin: boolean };
   localize(key: string): string;
   loadBackendTranslation(category: string, integration: string): Promise<unknown>;
   fetchWithAuth(path: string, init?: RequestInit): Promise<Response>;

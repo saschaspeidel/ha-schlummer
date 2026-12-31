@@ -139,7 +139,7 @@ describe("state", () => {
     await show();
     mock.send(makeView({ version: "other" }));
     await settle();
-    expect(text()).toContain("This card is outdated");
+    expect(text()).toContain("This view is outdated");
     mock.send({ available: false });
     await settle();
     expect(text()).toContain("not running");

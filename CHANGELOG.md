@@ -4,6 +4,18 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-31
+
+### Added
+
+- A page in the sidebar with all children: today, the whole history week by week, and weight
+  and height. Every entry can be edited, however old it is
+- Import, export and the settings are in the menu of the page
+
+### Changed
+
+- The dashboard card loads faster, as the dialogs and the chart are only loaded if needed
+
 ## [1.5.0] - 2026-12-31
 
 ### Added
@@ -102,6 +114,7 @@ First release.
 - Export of sleep and measurements as CSV, as a download in the card and as an action
 - Documentation in English and German with examples and troubleshooting
 
+[1.6.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.6.0
 [1.5.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.5.0
 [1.4.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.4.0
 [1.3.0]: https://github.com/saschaspeidel/ha-schlummer/releases/tag/v1.3.0

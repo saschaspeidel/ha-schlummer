@@ -3,10 +3,12 @@
 [English](README.md)
 
 Schlummer erfasst den Schlaf deiner Kinder in Home Assistant, empfiehlt den nächsten
-Schlafzeitpunkt und zeigt alles in einer Karte. Alle Daten bleiben bei dir zu Hause.
+Schlafzeitpunkt und zeigt alles auf einer eigenen Seite und in einer Karte für deine
+Dashboards. Alle Daten bleiben bei dir zu Hause.
 
 - Ein Tippen für Einschlafen, Unterbrechung und Aufstehen, nachts mit einer Hand bedienbar
 - Mehrere Kinder und mehrere Bezugspersonen, live auf allen Geräten
+- Eine Seite in der Seitenleiste mit dem ganzen Verlauf, eine Karte für das Dashboard
 - Voraussichtliche Aufwachzeit, für Nickerchen und für die Nacht
 - Empfehlung für den nächsten Schlaf und die Bettzeit, gelernt aus den letzten 14 Tagen,
   anfangs abhängig vom Alter
@@ -40,7 +42,8 @@ Ordner `custom_components` deiner Konfiguration und startest Home Assistant neu.
    nach Schlummer.
 2. Gib Name und Geburtsdatum deines ersten Kindes ein. Alles andere ist optional oder hat
    einen Standardwert, den du jederzeit ändern kannst.
-3. Füge die [Karte](#karte) zu einem Dashboard hinzu.
+3. Öffne [Schlummer](#seite) in der Seitenleiste, oder füge die [Karte](#karte) zu einem
+   Dashboard hinzu.
 
 Auf der Seite der Integration kannst du Kinder hinzufügen, bearbeiten und entfernen. Pro
 Kind gibt es diese Einstellungen:
@@ -96,6 +99,22 @@ Kind gibt es diese Einstellungen:
 | Maximallautstärke | Dreht jemand den Player während des Geräuschs lauter, stellt Schlummer ihn auf diesen Wert zurück. Standard: 30 %. |
 | Lampe in der Nacht dimmen | Optional. Wird gedimmt, wenn das Geräusch nachts startet. Eine ausgeschaltete Lampe bleibt aus. |
 | Helligkeit der Lampe | Auf diesen Wert wird die Lampe gedimmt. Standard: 10 %. |
+
+## Seite
+
+**Schlummer** in der Seitenleiste zeigt alle Kinder. Oben wechselst du zwischen ihnen.
+
+- **Heute** hat die großen Schaltflächen, den nächsten Schlaf oder das voraussichtliche
+  Aufwachen und alle Einträge von heute.
+- **Verlauf** geht wochenweise zurück oder zu einem beliebigen Tag. Wähle einen Tag, um seine
+  Einträge zu sehen, zu bearbeiten oder zu löschen.
+- **Wachstum** zeigt Gewicht und Größe mit den Perzentilen der WHO.
+- Im Menü oben rechts sind Import und Export als CSV und die Einstellungen.
+
+Jedes Kind hat eine eigene Adresse, du kannst dir also ein Lesezeichen setzen. Zum Ausblenden
+der Seite bearbeitest du die Seitenleiste in deinem Benutzerprofil.
+
+<img src="docs/page-de.png" alt="Die Seite mit dem Verlauf einer Woche und den Einträgen eines Tages" width="720">
 
 ## Karte
 
@@ -427,7 +446,8 @@ wurden mit den Angaben der
 | Problem | Lösung |
 | --- | --- |
 | Die Karte zeigt „Konfigurationsfehler“ | Lade die Seite neu. Das passiert, wenn die Seite geöffnet wurde, während Home Assistant noch startete. Schließe die Companion App ganz, oder leere in ihren Einstellungen zur Fehlerbehebung den Frontend-Cache. |
-| Die Karte meldet, dass sie veraltet ist | Wähle **Neu laden**. Der Browser hat noch die Karte der vorherigen Version. |
+| Die Karte oder die Seite meldet, dass sie veraltet ist | Wähle **Neu laden**. Der Browser hat noch die vorige Version. |
+| Schlummer fehlt in der Seitenleiste | Der Eintrag erscheint nach einem Neustart von Home Assistant und dem Neuladen der Seite. Er kann auch in deinem Benutzerprofil ausgeblendet sein. |
 | Die Karte meldet, dass Schlummer nicht läuft | Sieh unter **Einstellungen > Geräte & Dienste > Schlummer** nach. Ein Fehler dort nennt den Grund. Wurde das Kind entfernt, wähle in den Einstellungen der Karte ein anderes. |
 | Keine Bezugsperson ist vorausgewählt | Verknüpfe unter **Einstellungen > Personen** die Person mit dem Benutzer, und wähle diese Person bei einer Bezugsperson des Kindes aus. |
 | Kein nächster Schlaf wird gezeigt | Es gibt keinen, solange das Kind schläft und bevor der erste Schlaf erfasst ist. |
