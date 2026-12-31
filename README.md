@@ -134,7 +134,7 @@ visual editor or in YAML:
 ```yaml
 type: custom:schlummer-card
 device_id: 0123456789abcdef0123456789abcdef # The visual editor fills it in
-name: Kind A # Optional, instead of the name of the device
+name: Anton # Optional, instead of the name of the device
 show_age: true
 show_actions: true
 show_caregiver: true
@@ -205,7 +205,7 @@ The actions for sleep and measurements return the entry if you ask for a respons
 ## Examples
 
 The entity IDs depend on the name of the child and the language of Home Assistant. With
-the language German, `binary_sensor.kind_a_asleep` is `binary_sensor.kind_a_schlaft`.
+the language German, `binary_sensor.anton_asleep` is `binary_sensor.anton_schlaft`.
 
 ### Mute the doorbell while a child is asleep
 
@@ -215,15 +215,15 @@ mode: queued
 triggers:
   - trigger: state
     entity_id:
-      - binary_sensor.kind_a_asleep
-      - binary_sensor.kind_b_asleep
+      - binary_sensor.anton_asleep
+      - binary_sensor.paula_asleep
     to: ["on", "off"]
 actions:
   - if:
       - condition: state
         entity_id:
-          - binary_sensor.kind_a_asleep
-          - binary_sensor.kind_b_asleep
+          - binary_sensor.anton_asleep
+          - binary_sensor.paula_asleep
         match: any
         state: "on"
     then:
@@ -249,7 +249,7 @@ actions:
     target:
       entity_id: light.hallway
     data:
-      brightness_pct: "{{ 10 if is_state('binary_sensor.kind_a_asleep', 'on') else 100 }}"
+      brightness_pct: "{{ 10 if is_state('binary_sensor.anton_asleep', 'on') else 100 }}"
 ```
 
 ### Start the vacuum only when nobody is asleep
@@ -263,8 +263,8 @@ triggers:
     at: "10:00:00"
 actions:
   - wait_template: >
-      {{ is_state('binary_sensor.kind_a_asleep', 'off')
-         and is_state('binary_sensor.kind_b_asleep', 'off') }}
+      {{ is_state('binary_sensor.anton_asleep', 'off')
+         and is_state('binary_sensor.paula_asleep', 'off') }}
     timeout: "04:00:00"
     continue_on_timeout: false
   - action: vacuum.start
