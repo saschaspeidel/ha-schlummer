@@ -7,6 +7,7 @@
 import asyncio
 from datetime import timedelta
 import json
+from pathlib import Path
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -140,6 +141,36 @@ async def test_recording_with_the_buttons(
 
     # The other child is not affected
     assert state(hass, "state", "child-b").state == "unknown"
+
+
+async def test_attributes_have_a_name(
+    hass: HomeAssistant, devices: dict[str, str], freezer: FrozenDateTimeFactory
+) -> None:
+    """Every attribute of the forecasts has a text, also one added later."""
+    folder = Path(__file__).parents[1] / "custom_components/schlummer/translations"
+    texts = json.loads((folder / "en.json").read_text(encoding="utf-8"))
+    common = {"device_class", "friendly_name"}
+
+    def unnamed(key: str) -> set[str]:
+        names = texts["entity"]["sensor"][key]["state_attributes"]
+        attributes = state(hass, key).attributes
+        assert len(attributes) > len(common)
+        return set(attributes) - common - set(names)
+
+    # A forecast needs some days to learn from
+    for day in range(20, 31):
+        await act(
+            hass,
+            "create_sleep",
+            devices["child-a"],
+            start=f"2026-11-{day}T10:00:00+01:00",
+            end=f"2026-11-{day}T11:00:00+01:00",
+        )
+    await press(hass, "fell_asleep")
+    assert not unnamed("wake_up")
+    freezer.tick(timedelta(hours=1))
+    await press(hass, "got_up")
+    assert not unnamed("next_sleep")
 
 
 async def enable_time_awake(hass: HomeAssistant, entry: MockConfigEntry) -> None:

@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- Use the new names of Home Assistant for the actions of media players, lights and
+  notifications. The old ones will be removed in Home Assistant 2028.2
+
+### Fixed
+
+- The original forecast of the sensor "Expected wake-up" has a translated name
+
 ## [1.7.0] - 2026-12-31
 
 ### Added

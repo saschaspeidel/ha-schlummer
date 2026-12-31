@@ -10,27 +10,23 @@ from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from typing import Any, Final, Self
 
-from homeassistant.components.light import ATTR_BRIGHTNESS_PCT, DOMAIN as LIGHT_DOMAIN
+from homeassistant.components.light import (
+    DOMAIN as LIGHT_DOMAIN,
+    LightService,
+    LightServiceArgument,
+)
 from homeassistant.components.media_player import (
-    ATTR_MEDIA_CONTENT_ID,
-    ATTR_MEDIA_CONTENT_TYPE,
-    ATTR_MEDIA_REPEAT,
-    ATTR_MEDIA_VOLUME_LEVEL,
     DOMAIN as PLAYER_DOMAIN,
-    SERVICE_PLAY_MEDIA,
     MediaPlayerEntityFeature as Feature,
+    MediaPlayerEntityStateAttribute,
+    MediaPlayerService,
+    MediaPlayerServiceArgument,
     MediaPlayerState,
     RepeatMode,
 )
 from homeassistant.const import (
     ATTR_ENTITY_ID,
     ATTR_SUPPORTED_FEATURES,
-    SERVICE_MEDIA_PAUSE,
-    SERVICE_MEDIA_STOP,
-    SERVICE_REPEAT_SET,
-    SERVICE_TURN_OFF,
-    SERVICE_TURN_ON,
-    SERVICE_VOLUME_SET,
     STATE_ON,
     STATE_UNAVAILABLE,
     STATE_UNKNOWN,
@@ -230,7 +226,7 @@ class SoundPlayer:
 
         required = Feature.PLAY_MEDIA | Feature.VOLUME_SET
         if state.state == MediaPlayerState.OFF and (_features(state) & Feature.TURN_ON):
-            await self._async_call(entity_id, SERVICE_TURN_ON)
+            await self._async_call(entity_id, MediaPlayerService.TURN_ON)
             state = await self._async_wait(
                 entity_id,
                 lambda new: (
@@ -253,9 +249,13 @@ class SoundPlayer:
                 fade=settings.fade,
                 volume=volume,
                 volume_max=settings.volume_max,
-                previous_volume=state.attributes.get(ATTR_MEDIA_VOLUME_LEVEL),
+                previous_volume=state.attributes.get(
+                    MediaPlayerEntityStateAttribute.MEDIA_VOLUME_LEVEL
+                ),
                 previous_repeat=(
-                    state.attributes.get(ATTR_MEDIA_REPEAT) if can_repeat else None
+                    state.attributes.get(MediaPlayerEntityStateAttribute.MEDIA_REPEAT)
+                    if can_repeat
+                    else None
                 ),
             )
         )
@@ -263,10 +263,10 @@ class SoundPlayer:
             await self._async_set_volume(entity_id, volume)
             await self._async_call(
                 entity_id,
-                SERVICE_PLAY_MEDIA,
+                MediaPlayerService.PLAY_MEDIA,
                 {
-                    ATTR_MEDIA_CONTENT_ID: settings.media_id,
-                    ATTR_MEDIA_CONTENT_TYPE: settings.media_type,
+                    MediaPlayerServiceArgument.MEDIA_CONTENT_ID: settings.media_id,
+                    MediaPlayerServiceArgument.MEDIA_CONTENT_TYPE: settings.media_type,
                 },
             )
         except SoundError:
@@ -275,7 +275,9 @@ class SoundPlayer:
             raise
         if can_repeat:
             await self._async_attempt(
-                entity_id, SERVICE_REPEAT_SET, {ATTR_MEDIA_REPEAT: RepeatMode.ONE}
+                entity_id,
+                MediaPlayerService.REPEAT_SET,
+                {MediaPlayerServiceArgument.REPEAT: RepeatMode.ONE},
             )
         if is_night:
             await self._async_dim_light(settings)
@@ -297,8 +299,8 @@ class SoundPlayer:
         if state is not None and state.state == STATE_ON:
             await self._async_attempt(
                 entity_id,
-                SERVICE_TURN_ON,
-                {ATTR_BRIGHTNESS_PCT: settings.light_brightness},
+                LightService.TURN_ON,
+                {LightServiceArgument.BRIGHTNESS_PCT: settings.light_brightness},
                 domain=LIGHT_DOMAIN,
             )
 
@@ -350,9 +352,9 @@ class SoundPlayer:
     async def _async_silence(self, entity_id: str, state: State) -> bool:
         """Stop the player by any means it supports. Returns if that worked."""
         for feature, service in (
-            (Feature.STOP, SERVICE_MEDIA_STOP),
-            (Feature.PAUSE, SERVICE_MEDIA_PAUSE),
-            (Feature.TURN_OFF, SERVICE_TURN_OFF),
+            (Feature.STOP, MediaPlayerService.MEDIA_STOP),
+            (Feature.PAUSE, MediaPlayerService.MEDIA_PAUSE),
+            (Feature.TURN_OFF, MediaPlayerService.TURN_OFF),
         ):
             if _features(state) & feature and await self._async_attempt(
                 entity_id, service
@@ -373,14 +375,14 @@ class SoundPlayer:
         if session.previous_repeat is not None:
             await self._async_attempt(
                 entity_id,
-                SERVICE_REPEAT_SET,
-                {ATTR_MEDIA_REPEAT: session.previous_repeat},
+                MediaPlayerService.REPEAT_SET,
+                {MediaPlayerServiceArgument.REPEAT: session.previous_repeat},
             )
         if session.previous_volume is not None:
             await self._async_attempt(
                 entity_id,
-                SERVICE_VOLUME_SET,
-                {ATTR_MEDIA_VOLUME_LEVEL: session.previous_volume},
+                MediaPlayerService.VOLUME_SET,
+                {MediaPlayerServiceArgument.VOLUME_LEVEL: session.previous_volume},
             )
 
     # --- Timer --------------------------------------------------------------------
@@ -450,12 +452,18 @@ class SoundPlayer:
             if self._fading_from is None:
                 state = self.hass.states.get(entity_id)
                 current = (
-                    state.attributes.get(ATTR_MEDIA_VOLUME_LEVEL) if state else None
+                    state.attributes.get(
+                        MediaPlayerEntityStateAttribute.MEDIA_VOLUME_LEVEL
+                    )
+                    if state
+                    else None
                 )
                 self._fading_from = session.volume if current is None else current
             level = self._fading_from * ((session.ends_at - now) / session.fade)
             await self._async_attempt(
-                entity_id, SERVICE_VOLUME_SET, {ATTR_MEDIA_VOLUME_LEVEL: level}
+                entity_id,
+                MediaPlayerService.VOLUME_SET,
+                {MediaPlayerServiceArgument.VOLUME_LEVEL: level},
             )
 
     # --- Watching the player --------------------------------------------------------
@@ -493,13 +501,15 @@ class SoundPlayer:
             self.hass.async_create_task(self._async_finish())
             return
 
-        volume = state.attributes.get(ATTR_MEDIA_VOLUME_LEVEL)
+        volume = state.attributes.get(
+            MediaPlayerEntityStateAttribute.MEDIA_VOLUME_LEVEL
+        )
         if volume is not None and volume > session.volume_max + VOLUME_TOLERANCE:
             self.hass.async_create_task(
                 self._async_attempt(
                     state.entity_id,
-                    SERVICE_VOLUME_SET,
-                    {ATTR_MEDIA_VOLUME_LEVEL: session.volume_max},
+                    MediaPlayerService.VOLUME_SET,
+                    {MediaPlayerServiceArgument.VOLUME_LEVEL: session.volume_max},
                 )
             )
 
@@ -528,7 +538,9 @@ class SoundPlayer:
 
     async def _async_set_volume(self, entity_id: str, volume: float) -> None:
         await self._async_call(
-            entity_id, SERVICE_VOLUME_SET, {ATTR_MEDIA_VOLUME_LEVEL: volume}
+            entity_id,
+            MediaPlayerService.VOLUME_SET,
+            {MediaPlayerServiceArgument.VOLUME_LEVEL: volume},
         )
 
     async def _async_call(
